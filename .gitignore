@@ -1,0 +1,25 @@
+# Resultado de compilar (se genera con build.bat; los ejecutables se publican en Releases)
+bin/
+*.exe
+*.pdb
+
+# Imágenes de prueba del diseño: no forman parte del repositorio
+docs/design/proofs/
+
+# Editores y sistema
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini
+
+# Salidas de las pruebas locales (los informes llevan nombres de tu hardware y rutas con tu usuario)
+selftest*.txt
+resultado*.txt
+analisis*.txt
+informe*.txt
+graficos*.txt
+juegos*.txt
+medicion*.txt
+shots/
+capturas/

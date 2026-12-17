@@ -1,0 +1,9 @@
+# Los finales de línea son los mismos en cualquier equipo, con la configuración de git que sea: así el código
+# que se compila es idéntico, byte a byte, se clone donde se clone.
+#   - Todo el texto, con finales de línea de Unix (LF), que es como se escribió y se probó.
+#   - Los archivos por lotes, con finales de línea de Windows (CRLF): con LF, cmd puede no encontrar una etiqueta
+#     de goto según en qué posición del archivo caiga.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
