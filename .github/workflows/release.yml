@@ -1,0 +1,62 @@
+name: Publicar versión
+
+# Se pone en marcha al subir una etiqueta como v3.4.0. Compila en un servidor de GitHub, comprueba que la etiqueta
+# coincide con la versión que declara el ejecutable y crea la versión en Releases con el texto de su entrada en
+# CHANGELOG.md. El ejecutable sale SIN FIRMA: ver CONTRIBUTING.md, "Firmar una versión".
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      # Va como variable para que los acentos no dependan de cómo lea PowerShell el guion.
+      AVISO: '**Este ejecutable no lleva firma digital.** Windows puede avisar antes de abrirlo o bloquearlo: lee «Si Windows lo bloquea» en el README.'
+    steps:
+      - uses: actions/checkout@v7
+
+      # build.bat usa el compilador de C# que trae Windows (.NET Framework 4.x): no hay nada que instalar.
+      - name: Compilar
+        shell: cmd
+        run: build.bat
+
+      - name: Comprobar la versión y preparar la nota
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Item 'bin\TweakLedger.exe').VersionInfo.ProductVersion
+          if ($env:TAG -ne "v$version") {
+            throw "La etiqueta $($env:TAG) no coincide con TweakLedger.exe, que declara $version (AppInfo.Version)."
+          }
+          $notes = New-Object System.Collections.Generic.List[string]
+          $inside = $false
+          foreach ($line in (Get-Content 'CHANGELOG.md' -Encoding utf8)) {
+            if ($line -eq "## $version") { $inside = $true; continue }
+            if ($inside -and $line.StartsWith('## ')) { break }
+            if ($inside -and ($notes.Count -gt 0 -or $line.Trim() -ne '')) { $notes.Add($line) }
+          }
+          if (-not $inside) { throw "CHANGELOG.md no tiene una entrada '## $version'." }
+          while ($notes.Count -gt 0 -and $notes[$notes.Count - 1].Trim() -eq '') { $notes.RemoveAt($notes.Count - 1) }
+          if ($notes.Count -eq 0) { throw "La entrada '## $version' de CHANGELOG.md no tiene texto." }
+          $notes.Add('')
+          $notes.Add($env:AVISO)
+          Set-Content -Path 'notas.md' -Value $notes -Encoding utf8
+
+      - name: Guardar el ejecutable
+        uses: actions/upload-artifact@v7
+        with:
+          name: TweakLedger
+          path: bin/TweakLedger.exe
+          if-no-files-found: error
+
+      - name: Crear la versión en Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:TAG 'bin/TweakLedger.exe' --title "TweakLedger $($env:TAG.Substring(1))" --notes-file notas.md --verify-tag
