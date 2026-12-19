@@ -25,6 +25,8 @@ namespace TweakLedger.Tweaks
         public Func<TweakState> Check;
         public Action<Ctx> Apply;
         public Action AfterRevert;
+        /// <summary>Valores del registro que escribe, si los tiene en una lista. JournalGuard reconoce por ellos sus cambios en un diario.</summary>
+        public IList<RegSet> Sets;
         /// <summary>Devuelve el motivo si NO esta disponible en este equipo (null = disponible).</summary>
         public Func<string> Unavailable;
 
@@ -341,7 +343,7 @@ namespace TweakLedger.Tweaks
                             // Un archivo marcado como solo lectura no se pisa: se dice, y la entrada sigue en el diario para reintentar.
                             string whyLocked = File.Exists(e.Target) ? ConfigDoc.WhyNotWritable(e.Target) : null;
                             if (whyLocked != null) return whyLocked;
-                            File.Copy(e.Data, e.Target, true);
+                            UserRights.Write(e.Target, File.ReadAllBytes(e.Data));
                         }
                         return null;
                     }
@@ -359,11 +361,6 @@ namespace TweakLedger.Tweaks
                         ShellResult r = PowerPlans.Cfg("/hibernate " + (e.Data == "on" ? "on" : "off"));
                         return r.Ok ? null : "hibernación: " + r.Combined.Trim();
                     }
-                case "netsh":
-                    {
-                        ShellResult r = Shell.Run(Shell.Sys("netsh.exe"), "int tcp set global " + e.Name + "=" + e.Data, 30000);
-                        return r.Ok ? null : "netsh " + e.Name + ": " + r.Combined.Trim();
-                    }
                 case "netshcmd":
                     {
                         // Comando de netsh guardado tal cual (servidor DNS). Un fallo en IPv6 no cuenta: el adaptador puede no tenerlo activo.
@@ -379,9 +376,16 @@ namespace TweakLedger.Tweaks
                     }
                 case BoostAuto.TaskKind:
                     {
-                        // Una tarea programada que creó TweakLedger: deshacerla es borrarla.
+                        // Una tarea programada que creó TweakLedger: deshacerla es borrarla. Solo hay dos posibles; ninguna otra es cosa suya.
+                        if (e.Name != BoostAuto.TaskName && e.Name != BoostAuto.LegacyTaskName) return null;
                         string err;
                         return Tasks.Delete(e.Name, out err) ? null : "tarea " + e.Name + ": " + err;
+                    }
+                case BoostAuto.CopyKind:
+                    {
+                        // La copia que abría esa tarea. Si es el programa que está abierto se queda: quizá el usuario ya no tenga otro.
+                        if (!InstalledCopy.Real.Remove()) Logger.Info("{0} se queda: es el TweakLedger que está abierto", InstalledCopy.Real.Exe);
+                        return null;
                     }
                 case GameProfiles.ConfigKind:
                     return GameProfiles.RevertConfig(e);

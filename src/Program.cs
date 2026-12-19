@@ -21,6 +21,12 @@ namespace TweakLedger
         private const string LegacyInstanceName = @"Global\" + AppInfo.LegacyName + "-ventana-abierta";
 
         /// <summary>
+        /// Versión de la ventana abierta. Junto al reloj puede estar la copia que se abrió con Windows: si es de otra versión, enseñar
+        /// su ventana a quien acaba de abrir una más nueva sería confuso.
+        /// </summary>
+        private const string VersionName = @"Global\TweakLedger-version-" + AppInfo.Version;
+
+        /// <summary>
         /// Aviso para el TweakLedger que ya está abierto (quizá oculto junto al reloj, con Game Boost automático): "muestra tu
         /// ventana". Así, abrirlo de nuevo enseña la ventana en vez de decir que ya está abierto.
         /// </summary>
@@ -50,6 +56,22 @@ namespace TweakLedger
             catch { return false; }
         }
 
+        private static bool OtherVersionOpen()
+        {
+            // La marca de la versión se pone justo después que la de la ventana: si falta, se le da un momento.
+            for (int i = 0; i < 10; i++)
+            {
+                if (WindowOpen(VersionName)) return false;
+                Thread.Sleep(100);
+            }
+            return WindowOpen(InstanceName);
+        }
+
+        private static void Tell(string text, MessageBoxIcon icon)
+        {
+            MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, icon);
+        }
+
         /// <summary>Informes y pruebas: no abren la ventana de trabajo. Son los únicos que admiten --datos.</summary>
         private static readonly string[] Reports = { "--analyze", "--gpu-report", "--games-report", "--measure", "--selftest", "--screenshots" };
 
@@ -68,6 +90,12 @@ namespace TweakLedger
         [STAThread]
         private static int Main(string[] args)
         {
+            OwnExe.Protect();       // antes que nada: lo siguiente ya carga librerías
+            return Start(args);
+        }
+
+        private static int Start(string[] args)
+        {
             try
             {
                 // Proceso auxiliar del driver AMD: hace una consulta o un cambio y termina. No abre ventana ni escribe en el registro de sucesos.
@@ -75,160 +103,192 @@ namespace TweakLedger
 
                 string dataRoot = TakeOption(ref args, "--datos");
                 string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
-                // --tray: arranque con Windows para Game Boost automático; oculto junto al reloj y sin avisos de ningún tipo.
-                // --wait: reapertura con permisos; espera a que la ventana anterior termine de cerrarse.
-                bool tray = mode == BoostAuto.TrayArg, waitPrevious = mode == "--wait";
-                string shots = mode == "--screenshots" && args.Length > 1 ? args[1] : null;
-                bool report = mode == "--screenshots" ? shots != null : Array.IndexOf(Reports, mode) >= 0;
+                bool report = Array.IndexOf(Reports, mode) >= 0 && (mode != "--screenshots" || args.Length > 1);
                 if (dataRoot != null)
                 {
                     if (!report || dataRoot.Length == 0)
                     {
                         // La ventana usa siempre los datos del equipo: con otros, lo que aplicara no quedaría en el diario de verdad.
-                        MessageBox.Show("--datos va seguido de una carpeta y solo sirve junto a " + string.Join(", ", Reports) + ".", "TweakLedger",
-                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        Tell("--datos va seguido de una carpeta y solo sirve junto a " + string.Join(", ", Reports) + ".", MessageBoxIcon.Information);
                         return 2;
                     }
                     AppInfo.UseDataRoot(dataRoot);
                 }
-                if (!report && WindowOpen(LegacyInstanceName))
-                {
-                    if (!tray)
-                        MessageBox.Show("FrameForge está abierto, quizá junto al reloj. Es este mismo programa con su nombre anterior.\n\n" +
-                                        "Ciérralo (clic derecho en su icono > «Salir de FrameForge») y vuelve a abrir TweakLedger: copiará tus datos " +
-                                        "y desde aquí podrás revertir todo lo que ya tenías aplicado.",
-                            "TweakLedger", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return 0;
-                }
-                try { LegacyData.AtStartup(); }
-                catch (Exception ex)
-                {
-                    Logger.Error("No se pudieron copiar los datos de {0}: {1}", AppInfo.LegacyName, ex.ToString());
-                    if (!report && !tray)
-                        MessageBox.Show("No se pudieron copiar tus datos de FrameForge, el nombre anterior de TweakLedger: " + ex.Message + "\n\n" +
-                                        "Sin ellos no sabría deshacer lo que ya tienes aplicado, así que no se abre. Los originales siguen en " +
-                                        AppInfo.LegacyDataDir + ".\n\nVuelve a abrirlo en un momento.",
-                            "TweakLedger", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return 3;
-                }
-                Logger.Info("TweakLedger {0} iniciado (modo='{1}', admin={2})", AppInfo.Version, mode, Elevation.IsAdmin());
+                if (report) return PrepareData(mode, true) ? Report(mode, args) : 3;
 
-                if (mode == "--analyze")
-                    return Cli.Analyze(args.Length > 1 ? args[1] : Path.Combine(AppInfo.DataDir, "analisis.txt"));
-                if (mode == "--gpu-report")
-                    return Cli.GpuReport(args.Length > 1 ? args[1] : Path.Combine(AppInfo.DataDir, "graficos.txt"));
-                if (mode == "--games-report")
-                    return Cli.GamesReport(args.Length > 1 ? args[1] : Path.Combine(AppInfo.DataDir, "juegos.txt"));
-                if (mode == "--measure")
-                {
-                    int seconds = 15;
-                    if (args.Length > 1) int.TryParse(args[1], out seconds);
-                    return Cli.Measure(Math.Max(5, Math.Min(600, seconds)), args.Length > 2 ? args[2] : Path.Combine(AppInfo.DataDir, "medicion.txt"));
-                }
-                if (mode == "--selftest")
-                {
-                    string outFile = args.Length > 1 ? args[1] : Path.Combine(AppInfo.DataDir, "selftest.txt");
-                    if (!AppInfo.CustomData && WindowOpen(InstanceName))
-                    {
-                        // La autoprueba escribe y borra entradas de prueba en el diario: nunca con una ventana abierta.
-                        try { File.WriteAllText(outFile, "RESULTADO: NO EJECUTADA. Cierra TweakLedger antes de lanzar la autoprueba." + Environment.NewLine); } catch { }
-                        return 2;
-                    }
-                    return Cli.SelfTest(outFile);
-                }
-
-                // Con el modo automático apagado no hay nada que vigilar, y sin permisos de administrador Game Boost no podría actuar.
-                if (tray && (!BoostAuto.Enabled || !Elevation.IsAdmin())) return 0;
-
-                if (Environment.OSVersion.Version.Major < 10)
-                {
-                    if (tray) return 0;
-                    // Los ajustes están pensados para Windows 10 y 11: en versiones anteriores podrían no existir o hacer otra cosa.
-                    MessageBox.Show("TweakLedger funciona en Windows 10 y Windows 11. Esta versión de Windows no es compatible.", "TweakLedger", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return 0;
-                }
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.ThreadException += (s, e) =>
-                {
-                    Logger.Error("Excepcion en la interfaz: {0}", e.Exception.ToString());
-                    if (MainForm.InTray) return;   // oculto junto al reloj: no se interrumpe el juego con un aviso
-                    MessageBox.Show("Error inesperado: " + e.Exception.Message + "\n\nDetalles en la página Registro.", "TweakLedger",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                };
-                AppDomain.CurrentDomain.UnhandledException += (s, e) => Logger.Error("Excepcion no controlada: {0}", Convert.ToString(e.ExceptionObject));
-
-                if (!Elevation.IsAdmin() && shots == null && !tray)
-                {
-                    MessageBox.Show("TweakLedger necesita permisos de administrador para aplicar optimizaciones.\n\n" +
-                                    "Cierra y ábrelo con clic derecho > 'Ejecutar como administrador'.\n" +
-                                    "Puedes seguir para ver el diagnóstico, pero muchos cambios fallarán.",
-                        "TweakLedger", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-                if (shots != null)
-                {
-                    // Las capturas son de solo lectura y pueden convivir con una ventana abierta.
-                    Application.Run(new MainForm(shots));
-                    return 0;
-                }
-                Mutex one = null;
-                bool first = false;
-                try { one = new Mutex(true, InstanceName, out first); }
-                catch (UnauthorizedAccessException) { first = false; }
-                try
-                {
-                    if (!first)
-                    {
-                        if (tray) return 0;                              // ya hay un TweakLedger abierto: es el que vigila
-                        if (!waitPrevious && SignalShow()) return 0;     // el que está abierto (quizá junto al reloj) muestra su ventana
-                        if (one != null)
-                        {
-                            // Al reabrir con permisos, la ventana anterior puede estar terminando de cerrarse: se le da un momento.
-                            try { first = one.WaitOne(4000); }
-                            catch (AbandonedMutexException) { first = true; }
-                        }
-                        if (!first)
-                        {
-                            if (SignalShow()) return 0;
-                            MessageBox.Show("TweakLedger ya está abierto. Usa esa ventana, o ciérrala antes de abrir otra.", "TweakLedger",
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return 0;
-                        }
-                    }
-                    EventWaitHandle show = null;
-                    RegisteredWaitHandle reg = null;
-                    try
-                    {
-                        MainForm form = new MainForm(null, tray);
-                        try
-                        {
-                            show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
-                            reg = ThreadPool.RegisterWaitForSingleObject(show, (state, timedOut) => form.PostUi(form.ShowFromTray), null, Timeout.Infinite, false);
-                        }
-                        catch (Exception ex) { Logger.Warn("Aviso entre instancias no disponible: {0}", ex.Message); }
-                        Application.Run(form);
-                    }
-                    finally
-                    {
-                        if (reg != null) reg.Unregister(null);
-                        if (show != null) show.Dispose();
-                    }
-                    return 0;
-                }
-                finally
-                {
-                    if (one != null)
-                    {
-                        if (first) { try { one.ReleaseMutex(); } catch { } }
-                        one.Dispose();
-                    }
-                }
+                // --tray: arranque con Windows para Game Boost automático; oculto junto al reloj y sin avisos de ningún tipo.
+                // --wait: reapertura con permisos; espera a que la ventana anterior termine de cerrarse.
+                return Window(mode, mode == BoostAuto.TrayArg, mode == "--wait");
             }
             catch (Exception ex)
             {
                 Logger.Error("Error fatal: {0}", ex.ToString());
-                try { MessageBox.Show("Error fatal: " + ex.Message, "TweakLedger", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+                try { Tell("Error fatal: " + ex.Message, MessageBoxIcon.Error); } catch { }
                 return 1;
+            }
+        }
+
+        /// <summary>Deja lista la carpeta de datos. Si no se puede usar, no se abre nada.</summary>
+        private static bool PrepareData(string mode, bool silent)
+        {
+            try { LegacyData.AtStartup(JournalGuard.WhyNot); }
+            catch (Exception ex)
+            {
+                Logger.Error("La carpeta de datos no está lista: {0}", ex.ToString());
+                if (!silent) Tell(ex.Message, MessageBoxIcon.Warning);
+                return false;
+            }
+            Logger.Info("TweakLedger {0} iniciado (modo='{1}', admin={2})", AppInfo.Version, mode, Elevation.IsAdmin());
+            return true;
+        }
+
+        private static int Report(string mode, string[] args)
+        {
+            switch (mode)
+            {
+                case "--analyze": return Cli.Analyze(OutFile(args, 1, "analisis.txt"));
+                case "--gpu-report": return Cli.GpuReport(OutFile(args, 1, "graficos.txt"));
+                case "--games-report": return Cli.GamesReport(OutFile(args, 1, "juegos.txt"));
+                case "--measure":
+                    {
+                        int seconds = 15;
+                        if (args.Length > 1) int.TryParse(args[1], out seconds);
+                        return Cli.Measure(Math.Max(5, Math.Min(600, seconds)), OutFile(args, 2, "medicion.txt"));
+                    }
+                case "--selftest":
+                    {
+                        string outFile = OutFile(args, 1, "selftest.txt");
+                        if (!AppInfo.CustomData && WindowOpen(InstanceName))
+                        {
+                            // La autoprueba escribe y borra entradas de prueba en el diario: nunca con una ventana abierta.
+                            try { File.WriteAllText(outFile, "RESULTADO: NO EJECUTADA. Cierra TweakLedger antes de lanzar la autoprueba." + Environment.NewLine); } catch { }
+                            return 2;
+                        }
+                        return Cli.SelfTest(outFile);
+                    }
+                default:
+                    // Las capturas son de solo lectura y pueden convivir con una ventana abierta.
+                    if (!WindowsSupported(false)) return 0;
+                    PrepareWindows();
+                    Application.Run(new MainForm(args[1]));
+                    return 0;
+            }
+        }
+
+        private static string OutFile(string[] args, int index, string name)
+        {
+            return args.Length > index ? args[index] : Path.Combine(AppInfo.DataDir, name);
+        }
+
+        /// <summary>Los ajustes están pensados para Windows 10 y 11: en versiones anteriores podrían no existir o hacer otra cosa.</summary>
+        private static bool WindowsSupported(bool silent)
+        {
+            if (Environment.OSVersion.Version.Major >= 10) return true;
+            if (!silent) Tell("TweakLedger funciona en Windows 10 y Windows 11. Esta versión de Windows no es compatible.", MessageBoxIcon.Information);
+            return false;
+        }
+
+        private static void PrepareWindows()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.ThreadException += (s, e) =>
+            {
+                Logger.Error("Excepcion en la interfaz: {0}", e.Exception.ToString());
+                if (MainForm.InTray) return;   // oculto junto al reloj: no se interrumpe el juego con un aviso
+                Tell("Error inesperado: " + e.Exception.Message + "\n\nDetalles en la página Registro.", MessageBoxIcon.Error);
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Logger.Error("Excepcion no controlada: {0}", Convert.ToString(e.ExceptionObject));
+        }
+
+        /// <summary>La ventana de trabajo. Antes de tocar los datos se asegura de ser la única abierta.</summary>
+        private static int Window(string mode, bool tray, bool waitPrevious)
+        {
+            if (WindowOpen(LegacyInstanceName))
+            {
+                if (!tray)
+                    Tell("FrameForge está abierto, quizá junto al reloj. Es este mismo programa con su nombre anterior.\n\n" +
+                         "Ciérralo (clic derecho en su icono > «Salir de FrameForge») y vuelve a abrir TweakLedger: copiará tus datos " +
+                         "y desde aquí podrás revertir todo lo que ya tenías aplicado.", MessageBoxIcon.Information);
+                return 0;
+            }
+            Mutex one = null, version = null;
+            bool first = false;
+            try { one = new Mutex(true, InstanceName, out first); }
+            catch (UnauthorizedAccessException) { }
+            try
+            {
+                if (!first)
+                {
+                    if (tray) return 0;                              // ya hay un TweakLedger abierto: es el que vigila
+                    if (!waitPrevious)
+                    {
+                        if (OtherVersionOpen())
+                        {
+                            Tell("Ya hay otra versión de TweakLedger abierta, quizá junto al reloj.\n\n" +
+                                 "Ciérrala (clic derecho en su icono > «Salir de TweakLedger») y vuelve a abrir esta, que es la " + AppInfo.Version + ".", MessageBoxIcon.Information);
+                            return 0;
+                        }
+                        if (SignalShow()) return 0;                  // el que está abierto (quizá junto al reloj) muestra su ventana
+                    }
+                    if (one != null)
+                    {
+                        // Al reabrir con permisos, la ventana anterior puede estar terminando de cerrarse: se le da un momento.
+                        try { first = one.WaitOne(4000); }
+                        catch (AbandonedMutexException) { first = true; }
+                    }
+                    if (!first)
+                    {
+                        if (!SignalShow()) Tell("TweakLedger ya está abierto. Usa esa ventana, o ciérrala antes de abrir otra.", MessageBoxIcon.Information);
+                        return 0;
+                    }
+                }
+                try { version = new Mutex(false, VersionName); }
+                catch (UnauthorizedAccessException) { }
+
+                if (!WindowsSupported(tray)) return 0;
+                if (!PrepareData(mode, tray)) return 3;
+                // Con el modo automático apagado no hay nada que vigilar, y sin permisos de administrador Game Boost no podría actuar.
+                if (tray && (!BoostAuto.Enabled || !Elevation.IsAdmin())) return 0;
+                if (Elevation.IsAdmin()) BoostAuto.RefreshAutostart();
+                PrepareWindows();
+                if (!Elevation.IsAdmin())
+                    Tell("TweakLedger necesita permisos de administrador para aplicar optimizaciones.\n\n" +
+                         "Cierra y ábrelo con clic derecho > 'Ejecutar como administrador'.\n" +
+                         "Puedes seguir para ver el diagnóstico, pero muchos cambios fallarán.", MessageBoxIcon.Warning);
+                Show(tray);
+                return 0;
+            }
+            finally
+            {
+                if (version != null) version.Dispose();
+                if (one != null)
+                {
+                    if (first) { try { one.ReleaseMutex(); } catch { } }
+                    one.Dispose();
+                }
+            }
+        }
+
+        private static void Show(bool tray)
+        {
+            EventWaitHandle show = null;
+            RegisteredWaitHandle reg = null;
+            try
+            {
+                MainForm form = new MainForm(null, tray);
+                try
+                {
+                    show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
+                    reg = ThreadPool.RegisterWaitForSingleObject(show, (state, timedOut) => form.PostUi(form.ShowFromTray), null, Timeout.Infinite, false);
+                }
+                catch (Exception ex) { Logger.Warn("Aviso entre instancias no disponible: {0}", ex.Message); }
+                Application.Run(form);
+            }
+            finally
+            {
+                if (reg != null) reg.Unregister(null);
+                if (show != null) show.Dispose();
             }
         }
     }

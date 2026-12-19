@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using TweakLedger.Core;
 
 namespace TweakLedger.Tweaks
 {
@@ -46,7 +47,7 @@ namespace TweakLedger.Tweaks
 
         public static ConfigDoc Load(string path, ConfigFormat format)
         {
-            return Parse(File.ReadAllBytes(path), format);
+            return Parse(UserRights.Read(path), format);
         }
 
         public static ConfigDoc Parse(byte[] bytes, ConfigFormat format)
@@ -113,9 +114,12 @@ namespace TweakLedger.Tweaks
             string locked = WhyNotWritable(path);
             if (locked != null) throw new InvalidOperationException(locked);
             string tmp = path + ".tweakledger-tmp";
-            File.WriteAllBytes(tmp, ToBytes());
-            try { File.Copy(tmp, path, true); }
-            finally { try { File.Delete(tmp); } catch { } }
+            UserRights.Run(() =>
+            {
+                File.WriteAllBytes(tmp, ToBytes());
+                try { File.Copy(tmp, path, true); }
+                finally { try { File.Delete(tmp); } catch { } }
+            });
             Dirty = false;
         }
 

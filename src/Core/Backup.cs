@@ -33,7 +33,7 @@ namespace TweakLedger.Core
         }
     }
 
-    /// <summary>Diario de respaldo persistente en %ProgramData%\TweakLedger\backup.json.</summary>
+    /// <summary>Diario de respaldo persistente: backup.json en la carpeta de datos (AppInfo.DataDir).</summary>
     public static class Backup
     {
         private static readonly object Sync = new object();
@@ -381,7 +381,7 @@ namespace TweakLedger.Core
             if (existed)
             {
                 copy = Path.Combine(AppInfo.FilesBackupDir, TweakId + "-" + DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "-" + Path.GetFileName(path));
-                File.Copy(path, copy, true);
+                File.WriteAllBytes(copy, UserRights.Read(path));
             }
             Record("file", path, Path.GetFileName(path), existed, copy, null);
         }

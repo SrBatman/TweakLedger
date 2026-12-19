@@ -80,7 +80,7 @@ namespace TweakLedger.Tweaks
 
         private const string HKLM = "HKLM";
         private const string HKCU = "HKCU";
-        private const string IFEO = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options";
+        internal const string IFEO = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options";
         private const string FortniteSection = "/Script/FortniteGame.FortGameUserSettings";
 
         // powercfg
@@ -95,12 +95,12 @@ namespace TweakLedger.Tweaks
         private const string DISKIDLE = "6738e2c4-e8a5-4a42-b16a-e040e769756e";
 
         /// <summary>Propiedades de ahorro de energia de la tarjeta de red (se ponen a "0" si el driver las expone).</summary>
-        private static readonly string[] NicPowerKeywords =
+        internal static readonly string[] NicPowerKeywords =
         {
             "*EEE", "EEE", "AdvancedEEE", "EnableGreenEthernet", "GigaLite", "PowerSavingMode", "AutoDisableGigabit", "ULPMode", "*SelectiveSuspend"
         };
 
-        private static readonly string[] TelemetryTasks =
+        internal static readonly string[] TelemetryTasks =
         {
             @"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
             @"\Microsoft\Windows\Application Experience\ProgramDataUpdater",
@@ -112,12 +112,38 @@ namespace TweakLedger.Tweaks
             @"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload"
         };
 
+        /// <summary>Tareas de mantenimiento que no aportan en un PC para jugar (ajuste "tasks-extra").</summary>
+        internal static readonly string[] JunkTasks =
+        {
+            @"\Microsoft\Windows\Maps\MapsUpdateTask",
+            @"\Microsoft\Windows\Maps\MapsToastTask",
+            @"\Microsoft\Windows\Maintenance\WinSAT",
+            @"\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem",
+            @"\Microsoft\Windows\Windows Media Sharing\UpdateLibrary",
+            @"\Microsoft\Windows\Mobile Broadband Accounts\MNO Metadata Parser",
+            @"\Microsoft\Windows\Diagnosis\Scheduled",
+            @"\Microsoft\Windows\Diagnosis\RecommendedTroubleshootingScanner"
+        };
+
+        /// <summary>Servicio que la BIOS de algunas placas ASUS instala en cada arranque (ajuste "wpbt-off").</summary>
+        internal const string AsusStub = "AsusUpdateCheck";
+
+        /// <summary>
+        /// Lo que lleva la directiva QoS de un juego, por pares (valor, texto). El nombre del programa es el de cada juego. El filtro
+        /// de los diarios anteriores (JournalGuard) usa esta misma lista.
+        /// </summary>
+        internal static readonly string[] QosPolicy =
+        {
+            "Version", "1.0", "Application Name", null, "Protocol", "*", "Local Port", "*", "Local IP", "*", "Local IP Prefix Length", "*",
+            "Remote Port", "*", "Remote IP", "*", "Remote IP Prefix Length", "*", "DSCP Value", "46", "Throttle Rate", "-1"
+        };
+
         /// <summary>
         /// Servicios de Windows que casi nadie usa en un PC de juegos. Solo se pasan a inicio manual (nunca se deshabilitan):
         /// Windows los sigue iniciando si un programa o un dispositivo los pide. Quedan fuera Xbox, Store, audio, red, Bluetooth,
         /// impresión, biometría y cualquier cosa de la que dependa un anti-cheat.
         /// </summary>
-        private static readonly string[] RareServices =
+        internal static readonly string[] RareServices =
         {
             "Fax",                                           // fax
             "stisvc",                                        // adquisición de imágenes (escáneres y cámaras)
@@ -202,6 +228,7 @@ namespace TweakLedger.Tweaks
             Tweak t = new Tweak();
             t.Id = id; t.Category = cat; t.Name = name; t.Description = desc; t.Risk = risk; t.Impact = impact;
             t.Recommended = rec; t.NeedsReboot = reboot;
+            t.Sets = sets;
             t.Check = () => RegSet.StateOf(sets);
             t.Apply = ctx =>
             {
@@ -444,7 +471,7 @@ namespace TweakLedger.Tweaks
         public const string OfficeOffId = "office-off";
 
         /// <summary>Tareas que mantienen Office activo en segundo plano: vigilancia del servicio y funciones conectadas (cada ~4 h).</summary>
-        private static readonly string[] OfficeIdleTasks =
+        internal static readonly string[] OfficeIdleTasks =
         {
             @"\Microsoft\Office\Office ClickToRun Service Monitor",
             @"\Microsoft\Office\Office Feature Updates",
@@ -452,7 +479,7 @@ namespace TweakLedger.Tweaks
         };
 
         /// <summary>El resto (incluidas las actualizaciones de seguridad): solo se desactivan al desactivar Office por completo.</summary>
-        private static readonly string[] OfficeOtherTasks =
+        internal static readonly string[] OfficeOtherTasks =
         {
             @"\Microsoft\Office\Office Automatic Updates 2.0",
             @"\Microsoft\Office\Office Performance Monitor",
@@ -828,6 +855,7 @@ namespace TweakLedger.Tweaks
                     "Se aplica en el momento y conserva el suavizado de fuentes y las miniaturas.",
                     Risk.Seguro, "Medio", true, false);
                 RegSet taskbar = RegSet.D(HKCU, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAnimations", 0);
+                t.Sets = new[] { taskbar };
                 t.Check = () =>
                 {
                     int off = 0, total = 1;
@@ -870,6 +898,7 @@ namespace TweakLedger.Tweaks
                     RegSet.D(HKCU, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 0),
                     RegSet.D(HKCU, @"Software\Microsoft\Windows\DWM", "EnableAeroPeek", 0)
                 };
+                t.Sets = regs;
                 t.Check = () =>
                 {
                     int off = 0, total = regs.Length;
@@ -913,17 +942,6 @@ namespace TweakLedger.Tweaks
                 RegSet.D(HKLM, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0)));
 
             {
-                string[] junkTasks =
-                {
-                    @"\Microsoft\Windows\Maps\MapsUpdateTask",
-                    @"\Microsoft\Windows\Maps\MapsToastTask",
-                    @"\Microsoft\Windows\Maintenance\WinSAT",
-                    @"\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem",
-                    @"\Microsoft\Windows\Windows Media Sharing\UpdateLibrary",
-                    @"\Microsoft\Windows\Mobile Broadband Accounts\MNO Metadata Parser",
-                    @"\Microsoft\Windows\Diagnosis\Scheduled",
-                    @"\Microsoft\Windows\Diagnosis\RecommendedTroubleshootingScanner"
-                };
                 Tweak t = Make("tasks-extra", CatWin, "Tareas programadas innecesarias fuera",
                     "Desactiva tareas de mantenimiento que no aportan en un PC para jugar (todas figuran en la guía de optimización de Microsoft): avisos y " +
                     "actualización de mapas, la prueba de rendimiento WinSAT, el diagnóstico de eficiencia energética, la biblioteca de Windows Media, los " +
@@ -933,7 +951,7 @@ namespace TweakLedger.Tweaks
                 t.Check = () =>
                 {
                     int found = 0, off = 0;
-                    foreach (string task in junkTasks)
+                    foreach (string task in JunkTasks)
                     {
                         bool? en = Tasks.IsEnabled(task);
                         if (!en.HasValue) continue;
@@ -943,7 +961,7 @@ namespace TweakLedger.Tweaks
                     if (found == 0 || off == found) return TweakState.Applied;
                     return off == 0 ? TweakState.NotApplied : TweakState.Partial;
                 };
-                t.Apply = ctx => { foreach (string task in junkTasks) ctx.SetTask(task, false); };
+                t.Apply = ctx => { foreach (string task in JunkTasks) ctx.SetTask(task, false); };
                 L.Add(t);
             }
 
@@ -1122,17 +1140,7 @@ namespace TweakLedger.Tweaks
                     {
                         string k = qroot + "\\" + names[i];
                         ctx.TrackNewKey(HKLM, k);
-                        ctx.SetString(HKLM, k, "Version", "1.0");
-                        ctx.SetString(HKLM, k, "Application Name", exes[i]);
-                        ctx.SetString(HKLM, k, "Protocol", "*");
-                        ctx.SetString(HKLM, k, "Local Port", "*");
-                        ctx.SetString(HKLM, k, "Local IP", "*");
-                        ctx.SetString(HKLM, k, "Local IP Prefix Length", "*");
-                        ctx.SetString(HKLM, k, "Remote Port", "*");
-                        ctx.SetString(HKLM, k, "Remote IP", "*");
-                        ctx.SetString(HKLM, k, "Remote IP Prefix Length", "*");
-                        ctx.SetString(HKLM, k, "DSCP Value", "46");
-                        ctx.SetString(HKLM, k, "Throttle Rate", "-1");
+                        for (int v = 0; v < QosPolicy.Length; v += 2) ctx.SetString(HKLM, k, QosPolicy[v], QosPolicy[v + 1] ?? exes[i]);
                     }
                     ctx.TrackNewKey(HKLM, @"SYSTEM\CurrentControlSet\Services\Tcpip\QoS");
                     ctx.SetString(HKLM, @"SYSTEM\CurrentControlSet\Services\Tcpip\QoS", "Do not use NLA", "1");
@@ -1494,7 +1502,6 @@ namespace TweakLedger.Tweaks
             }
 
             {
-                const string AsusStub = "AsusUpdateCheck";
                 Tweak t = Make("wpbt-off", CatServ, "Bloquear programas que instala la BIOS (WPBT)",
                     "Algunas placas y portátiles guardan un programa en la BIOS y Windows lo ejecuta en cada arranque (tabla WPBT): así reaparecen instaladores como " +
                     "Armoury Crate de ASUS aunque los desinstales. Este ajuste hace que Windows ignore esa tabla." +
@@ -1595,6 +1602,7 @@ namespace TweakLedger.Tweaks
                     "El bloqueo de anuncios y la navegación no cambian. Como usa políticas, Brave mostrará 'Administrado por tu organización'; al revertir desaparece.",
                     Risk.Seguro, "Bajo", false, false);
                 t.Unavailable = () => BraveInstalled() ? null : "Brave no está instalado";
+                t.Sets = sets;
                 t.Check = () => RegSet.StateOf(sets);
                 t.Apply = ctx =>
                 {

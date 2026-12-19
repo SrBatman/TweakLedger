@@ -230,6 +230,21 @@ namespace TweakLedger.Core
             }
         }
 
+        /// <summary>
+        /// ¿Se abre esa tarea con el nivel más alto de permisos de su cuenta? Lo dice el Programador de tareas, no el texto de la
+        /// definición. null = la tarea no existe o no se pudo leer.
+        /// </summary>
+        public static bool? RunsElevated(string fullPath)
+        {
+            try
+            {
+                object svc = Connect();
+                object principal = GetProp(GetProp(GetTask(svc, fullPath), "Definition"), "Principal");
+                return Convert.ToInt32(GetProp(principal, "RunLevel")) == 1;      // TASK_RUNLEVEL_HIGHEST
+            }
+            catch { return null; }
+        }
+
         /// <summary>Definición (XML) de una tarea registrada, o null si no existe o no se pudo leer.</summary>
         public static string Xml(string fullPath)
         {

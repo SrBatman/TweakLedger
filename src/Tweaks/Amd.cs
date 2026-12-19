@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using TweakLedger.Core;
 
@@ -48,11 +47,14 @@ namespace TweakLedger.Tweaks
 
         private static AmdState RunHelper(string scope, string command, string extra)
         {
-            string file = Path.Combine(Path.GetTempPath(), "tweakledger-amd-" + Guid.NewGuid().ToString("N") + ".txt");
+            // El resultado pasa por un archivo: con permisos de administrador, en la carpeta de datos, donde nadie más puede cambiarlo.
+            string dir = AppInfo.CustomData || Elevation.IsAdmin() ? AppInfo.DataDir : Path.GetTempPath();
+            string file = Path.Combine(dir, "tweakledger-amd-" + Guid.NewGuid().ToString("N") + ".txt");
             try
             {
-                string exe = Assembly.GetExecutingAssembly().Location;
-                string args = "--amd-helper \"" + file + "\" " + command + " " + scope + (string.IsNullOrEmpty(extra) ? "" : " " + extra);
+                string exe = OwnExe.ToRun;
+                string args = "--amd-helper \"" + file + "\" " + command + " " + scope + (string.IsNullOrEmpty(extra) ? "" : " " + extra) +
+                              (AdlxLoader.Simulation == null ? "" : " " + AmdHelper.SimulationArg + " \"" + AdlxLoader.Simulation + "\"");
                 ShellResult r = Shell.Run(exe, args, 30000);
                 if (File.Exists(file)) return AmdState.Parse(File.ReadAllText(file, Encoding.UTF8));
                 if (r.ExitCode == -1) return Fail("el driver no respondió a tiempo");

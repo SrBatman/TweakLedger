@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Web.Script.Serialization;
+using Microsoft.Win32.SafeHandles;
 
 namespace TweakLedger.Core
 {
@@ -19,51 +22,71 @@ namespace TweakLedger.Core
 
         private static string customRoot;
 
-        /// <summary>Carpeta que contiene la de datos: %ProgramData%, o la que se indique con --datos en los informes y las pruebas.</summary>
-        public static string DataRoot
-        {
-            get { return customRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); }
-        }
-
-        /// <summary>Los datos no son los reales del equipo, sino los de la carpeta indicada con --datos.</summary>
+        /// <summary>Los datos no son los reales del equipo, sino los de la carpeta indicada con --datos en los informes y las pruebas.</summary>
         public static bool CustomData { get { return customRoot != null; } }
 
-        public static void UseDataRoot(string dir) { customRoot = Path.GetFullPath(dir); }
+        /// <summary>
+        /// La carpeta de datos es la nuestra y se puede escribir en ella. Hasta que LegacyData.AtStartup lo comprueba no se escribe
+        /// nada, tampoco el registro: si la hubiera puesto otro programa, llevaría esas escrituras a donde quisiera.
+        /// </summary>
+        public static bool DataReady { get; internal set; }
 
-        public static string DataDir
+        public static void UseDataRoot(string dir)
+        {
+            customRoot = Path.GetFullPath(dir);
+            Directory.CreateDirectory(DataDir);
+            DataReady = true;
+        }
+
+        /// <summary>
+        /// Carpeta de TweakLedger en Archivos de programa. Ahí una cuenta normal no puede crear, cambiar ni mover nada, y de lo que
+        /// hay dentro depende lo que el programa hace después con permisos de administrador. Vacía si Windows no dice dónde está.
+        /// </summary>
+        public static string ProgramDir
         {
             get
             {
-                string dir = Path.Combine(DataRoot, Name);
-                Directory.CreateDirectory(dir);
-                return dir;
+                string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                return programs.Length == 0 ? "" : Path.Combine(programs, Name);
             }
         }
 
-        /// <summary>Carpeta de datos de las versiones que se llamaban FrameForge. Solo se lee (ver LegacyData).</summary>
-        public static string LegacyDataDir { get { return Path.Combine(DataRoot, LegacyName); } }
+        /// <summary>La carpeta de datos del equipo, se use o no en este arranque.</summary>
+        internal static string RealDataDir { get { return Path.Combine(ProgramDir, "Datos"); } }
+
+        /// <summary>Carpeta de datos. No se crea aquí: la crea LegacyData.AtStartup, con sus permisos puestos desde el primer momento.</summary>
+        public static string DataDir { get { return customRoot != null ? Path.Combine(customRoot, Name) : RealDataDir; } }
+
+        /// <summary>Carpeta de datos de las versiones que se llamaban FrameForge. Solo se lee (ver LegacyData). null si no hay dónde buscarla.</summary>
+        public static string LegacyDataDir { get { return Shared(LegacyName); } }
+
+        /// <summary>
+        /// Donde guardaba sus datos la versión 3.4.0: en ProgramData, donde cualquier cuenta puede poner una carpeta. Solo se lee (ver
+        /// LegacyData). null con --datos, o si no hay dónde buscarla.
+        /// </summary>
+        public static string FormerDataDir { get { return customRoot != null ? null : Shared(Name); } }
+
+        private static string Shared(string name)
+        {
+            string root = customRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            return root.Length == 0 ? null : Path.Combine(root, name);
+        }
 
         public static string BackupFile { get { return Path.Combine(DataDir, "backup.json"); } }
         public static string SettingsFile { get { return Path.Combine(DataDir, "settings.json"); } }
 
-        public static string FilesBackupDir
-        {
-            get
-            {
-                string dir = Path.Combine(DataDir, "files");
-                Directory.CreateDirectory(dir);
-                return dir;
-            }
-        }
+        public static string FilesBackupDir { get { return Inside("files"); } }
+        public static string LogDir { get { return Inside("logs"); } }
 
-        public static string LogDir
+        private static string Inside(string name)
         {
-            get
+            string dir = Path.Combine(DataDir, name);
+            if (DataReady && Directory.Exists(DataDir))
             {
-                string dir = Path.Combine(DataDir, "logs");
-                Directory.CreateDirectory(dir);
-                return dir;
+                try { Directory.CreateDirectory(dir); }
+                catch (UnauthorizedAccessException) { }     // sin permisos de administrador solo se puede leer
             }
+            return dir;
         }
     }
 
@@ -90,7 +113,7 @@ namespace TweakLedger.Core
             string line = string.Format(CultureInfo.InvariantCulture, "{0:HH:mm:ss} [{1}] {2}", DateTime.Now, level, msg);
             lock (Sync)
             {
-                try { File.AppendAllText(LogFile, line + Environment.NewLine, Encoding.UTF8); }
+                try { if (AppInfo.DataReady) UserRights.AsProgram(() => File.AppendAllText(LogFile, line + Environment.NewLine, Encoding.UTF8)); }
                 catch { /* el log nunca debe romper la app */ }
             }
             Action<string> h = LineWritten;
@@ -118,26 +141,156 @@ namespace TweakLedger.Core
         /// <summary>Código de salida cuando el llamador canceló el proceso.</summary>
         public const int Cancelled = -3;
 
+        private const string TempName = "temp", CompatLayer = "__COMPAT_LAYER";
+        private static readonly object TempSync = new object();
+        private static bool swept;
+
+        /// <summary>Lo común a todo programa que se abre: por su ruta, sin pasar por el shell, en la carpeta de Windows y con un entorno propio.</summary>
+        private static ProcessStartInfo Prepare(string exe, string args)
+        {
+            ProcessStartInfo psi = new ProcessStartInfo(exe, args);
+            psi.UseShellExecute = false;                            // directo, sin las asociaciones de archivos de la cuenta
+            psi.WorkingDirectory = Environment.SystemDirectory;     // si no, heredaría la de TweakLedger, que puede ser Descargas
+            psi.CreateNoWindow = true;
+            SetEnvironment(psi);
+            return psi;
+        }
+
+        /// <summary>
+        /// Entorno de un programa abierto por TweakLedger. No hereda el suyo: las variables de una cuenta las cambia cualquier programa
+        /// de esa cuenta sin pedir permiso, y de ellas depende lo que un programa busca y ejecuta (PATH, TEMP, los módulos de
+        /// PowerShell, las de .NET, las capas de compatibilidad...). Aquí están solo las que un programa de Windows necesita, y cada
+        /// valor sale de lo que dice Windows, ninguno de una variable.
+        /// </summary>
+        internal static void SetEnvironment(ProcessStartInfo psi)
+        {
+            string system = Environment.SystemDirectory, windows = Path.GetDirectoryName(system), ps = Path.Combine(system, @"WindowsPowerShell\v1.0");
+            bool admin = Elevation.IsAdmin();
+            // Quien abre TweakLedger sin permisos de administrador lo hace con esta variable (RunAsInvoker), y el proceso auxiliar, que
+            // es este mismo programa, no arrancaría sin ella. Con permisos no se pasa nunca: es una de las que cambian lo que se ejecuta.
+            string layer = admin ? null : Environment.GetEnvironmentVariable(CompatLayer);
+            StringDictionary e = psi.EnvironmentVariables;
+            e.Clear();
+            if (layer != null) e[CompatLayer] = layer;
+            e["SystemDrive"] = windows.Substring(0, 2);
+            e["SystemRoot"] = windows;
+            e["windir"] = windows;
+            e["ComSpec"] = Path.Combine(system, "cmd.exe");
+            e["Path"] = system + ";" + windows + ";" + Path.Combine(system, "Wbem") + ";" + ps + "\\";
+            e["PATHEXT"] = ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC";
+            e["PSModulePath"] = Path.Combine(ps, "Modules");
+            e["OS"] = "Windows_NT";
+            e["PROCESSOR_ARCHITECTURE"] = "AMD64";                  // TweakLedger solo existe en 64 bits
+            e["NUMBER_OF_PROCESSORS"] = Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture);
+            e["COMPUTERNAME"] = Environment.MachineName;
+            e["USERNAME"] = Environment.UserName;
+            try { e["USERDOMAIN"] = Environment.UserDomainName; }
+            catch (InvalidOperationException) { }
+            e["TEMP"] = e["TMP"] = ChildTemp(windows, admin);
+            Folder(e, Environment.SpecialFolder.ProgramFiles, "ProgramFiles", "ProgramW6432");
+            Folder(e, Environment.SpecialFolder.ProgramFilesX86, "ProgramFiles(x86)");
+            Folder(e, Environment.SpecialFolder.CommonProgramFiles, "CommonProgramFiles", "CommonProgramW6432");
+            Folder(e, Environment.SpecialFolder.CommonProgramFilesX86, "CommonProgramFiles(x86)");
+            Folder(e, Environment.SpecialFolder.CommonApplicationData, "ProgramData", "ALLUSERSPROFILE");
+            Folder(e, Environment.SpecialFolder.ApplicationData, "APPDATA");
+            Folder(e, Environment.SpecialFolder.LocalApplicationData, "LOCALAPPDATA");
+            string profile = Folder(e, Environment.SpecialFolder.UserProfile, "USERPROFILE");
+            if (profile.Length > 2 && profile[1] == ':')
+            {
+                e["HOMEDRIVE"] = profile.Substring(0, 2);
+                e["HOMEPATH"] = profile.Substring(2);
+            }
+        }
+
+        private static string Folder(StringDictionary e, Environment.SpecialFolder which, params string[] names)
+        {
+            string path = Environment.GetFolderPath(which);
+            if (path.Length > 0) foreach (string name in names) e[name] = path;
+            return path;
+        }
+
+        /// <summary>
+        /// La carpeta temporal de esos programas. Con permisos de administrador no puede ser la de la cuenta: DISM, por ejemplo, copia
+        /// en ella el programa que ejecuta a continuación, y ahí se lo cambiaría cualquier programa del usuario. Es una de la carpeta
+        /// de datos en la que solo entran los administradores; si todavía no hay carpeta de datos, la temporal de Windows.
+        /// </summary>
+        private static string ChildTemp(string windows, bool admin)
+        {
+            if (AppInfo.DataReady && (admin || AppInfo.CustomData))
+            {
+                string dir = Path.Combine(AppInfo.DataDir, TempName);
+                try
+                {
+                    // Con los permisos del programa, se llame desde donde se llame: el usuario no puede escribir en la carpeta de datos.
+                    UserRights.AsProgram(() =>
+                    {
+                        if (!Directory.Exists(dir))
+                        {
+                            // Lo que esos programas dejan mientras trabajan tampoco es para que lo lean las demás cuentas. Con --datos
+                            // la carpeta es de quien hace la prueba y se queda como las demás.
+                            DirectorySecurity only = new DirectorySecurity();
+                            only.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+                            if (admin && !AppInfo.CustomData) Directory.CreateDirectory(dir, only);
+                            else Directory.CreateDirectory(dir);
+                        }
+                        lock (TempSync)
+                        {
+                            if (!swept) Sweep(dir);
+                            swept = true;
+                        }
+                    });
+                    return dir;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return admin ? Path.Combine(windows, "Temp") : Path.GetTempPath();
+        }
+
+        /// <summary>
+        /// Quita lo que dejó en la carpeta temporal un programa que hubo que cortar. Solo lo que lleva más de un día: lo demás puede
+        /// ser de otro TweakLedger abierto a la vez.
+        /// </summary>
+        private static void Sweep(string dir)
+        {
+            DateTime old = DateTime.UtcNow.AddDays(-1);
+            foreach (string entry in Directory.GetFileSystemEntries(dir))
+            {
+                try
+                {
+                    if (Directory.GetLastWriteTimeUtc(entry) > old) continue;
+                    if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0) Directory.Delete(entry, true);
+                    else File.Delete(entry);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        /// <summary>Abre un programa sin esperar a que termine, con las mismas precauciones que Run. Lanza una excepción si no arranca.</summary>
+        public static void Start(string exe, string args)
+        {
+            using (Process.Start(Prepare(exe, args))) { }
+        }
+
         public static ShellResult Run(string exe, string args, int timeoutMs) { return Run(exe, args, timeoutMs, null); }
 
         /// <summary>Como Run, pero cancelable: si cancel() devuelve true se termina el proceso y ExitCode queda en Cancelled.</summary>
         public static ShellResult Run(string exe, string args, int timeoutMs, Func<bool> cancel)
         {
             ShellResult r = new ShellResult();
-            ProcessStartInfo psi = new ProcessStartInfo(exe, args);
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardOutput = true;
-            psi.RedirectStandardError = true;
             Encoding enc;
             try { enc = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
             catch { enc = Encoding.Default; }
-            psi.StandardOutputEncoding = enc;
-            psi.StandardErrorEncoding = enc;
             StringBuilder so = new StringBuilder();
             StringBuilder se = new StringBuilder();
             try
             {
+                ProcessStartInfo psi = Prepare(exe, args);
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = enc;
+                psi.StandardErrorEncoding = enc;
                 using (Process p = new Process())
                 {
                     p.StartInfo = psi;
@@ -176,7 +329,9 @@ namespace TweakLedger.Core
 
         public static ShellResult PowerShell(string script, int timeoutMs)
         {
-            string full = "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';" + script;
+            // Solo los módulos de Windows: PowerShell también los busca en los documentos del usuario, y lo que encontrara allí
+            // correría con permisos de administrador.
+            string full = "$env:PSModulePath=$PSHOME+'\\Modules';$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';" + script;
             string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(full));
             string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             ShellResult r = Run(ps, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded, timeoutMs);
@@ -209,22 +364,27 @@ namespace TweakLedger.Core
 
         public static ShellResult PowerShell(string script) { return PowerShell(script, 180000); }
 
-        /// <summary>Escapa un texto para usarlo dentro de comillas simples en PowerShell.</summary>
-        public static string PsQuote(string s) { return "'" + (s ?? "").Replace("'", "''") + "'"; }
+        /// <summary>Escapa un texto para usarlo dentro de comillas simples en PowerShell, que también da por buenas las tipográficas.</summary>
+        public static string PsQuote(string s) { return "'" + System.Text.RegularExpressions.Regex.Replace(s ?? "", "['‘-‛]", "$0$0") + "'"; }
     }
 
     public static class Elevation
     {
+        private static int state;       // 0 = sin mirar, 1 = no, 2 = sí
+
+        /// <summary>
+        /// ¿Corre TweakLedger con permisos de administrador? Es cosa del programa entero y no cambia: se mira una vez, y no cuenta lo
+        /// que esté haciendo en ese momento el hilo que pregunta (ver UserRights). Si Windows no lo dice se lanza la excepción: de
+        /// esto depende con qué permisos se hace cada cosa, y dar por hecho que no los hay sería hacerlo todo con ellos.
+        /// </summary>
         public static bool IsAdmin()
         {
-            try
-            {
-                using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+            if (state == 0)
+                state = WindowsIdentity.RunImpersonated(SafeAccessTokenHandle.InvalidHandle, () =>
                 {
-                    return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
-                }
-            }
-            catch { return false; }
+                    using (WindowsIdentity id = WindowsIdentity.GetCurrent()) return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+                }) ? 2 : 1;
+            return state == 2;
         }
     }
 
@@ -247,7 +407,7 @@ namespace TweakLedger.Core
             try
             {
                 // --wait: la instancia nueva espera a que esta termine de cerrarse en vez de pedirle que se muestre.
-                ProcessStartInfo psi = new ProcessStartInfo(System.Reflection.Assembly.GetEntryAssembly().Location, "--wait");
+                ProcessStartInfo psi = new ProcessStartInfo(OwnExe.ToRun, "--wait");
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
                 Process.Start(psi);
@@ -371,6 +531,9 @@ namespace TweakLedger.Core
 
         /// <summary>Estado propio de la interfaz (última pestaña, reinicio pendiente, etc.): clave -> texto.</summary>
         public Dictionary<string, string> Ui { get; set; }
+
+        /// <summary>Clave de Ui con las apps que el usuario ya aceptó que Game Boost cierre sin volver a preguntar.</summary>
+        public const string BoostConfirmedKey = "boostConfirmed";
 
         public string GetUi(string key, string fallback)
         {

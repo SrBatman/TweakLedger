@@ -185,6 +185,21 @@ namespace TweakLedger.Tweaks
         /// <summary>La biblioteca real de este equipo.</summary>
         public static GameLibrary Detect()
         {
+            GameLibrary l = Places();
+            try
+            {
+                foreach (string key in UserSettings.Current.GetUi(GoneSetting, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)) l.Gone.Add(key);
+            }
+            catch (Exception ex) { Logger.Warn("Juegos desinstalados: {0}", ex.Message); }
+            return l;
+        }
+
+        /// <summary>
+        /// Las carpetas del usuario y de los lanzadores de este equipo, sin lo que TweakLedger tiene anotado en sus ajustes. Es lo
+        /// que se usa mientras esos ajustes todavía no se pueden leer: al traer los datos de una versión anterior.
+        /// </summary>
+        public static GameLibrary Places()
+        {
             GameLibrary l = new GameLibrary();
             try
             {
@@ -226,11 +241,6 @@ namespace TweakLedger.Tweaks
                 }
             }
             catch (Exception ex) { Logger.Warn("Epic: {0}", ex.Message); }
-            try
-            {
-                foreach (string key in UserSettings.Current.GetUi(GoneSetting, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)) l.Gone.Add(key);
-            }
-            catch (Exception ex) { Logger.Warn("Juegos desinstalados: {0}", ex.Message); }
             return l;
         }
 

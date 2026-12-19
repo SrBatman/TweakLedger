@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using TweakLedger.Core;
 
 // Lo que Windows muestra del ejecutable (Propiedades > Detalles, Administrador de tareas) y lo que los servicios de
@@ -12,3 +13,7 @@ using TweakLedger.Core;
 [assembly: AssemblyVersion(AppInfo.Version + ".0")]
 [assembly: AssemblyFileVersion(AppInfo.Version + ".0")]
 [assembly: AssemblyInformationalVersion(AppInfo.Version)]
+
+// Las librerías de Windows y de los drivers, solo de la carpeta de Windows. Por defecto .NET mira antes junto al programa, y una que
+// hubieran dejado allí correría como administrador.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

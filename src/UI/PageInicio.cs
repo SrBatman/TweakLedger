@@ -595,7 +595,11 @@ namespace TweakLedger.UI
                                      : (s == TweakState.Partial ? "Parcial" : (s == TweakState.NotAvailable ? "No disponible" : (s == TweakState.Unknown ? "Sin verificar" : "Inactivo")));
                         sb.AppendLine("[" + state + "] " + Meta.Title(t) + " (" + Meta.Topic(t) + ", " + Copy.Risk(t.Risk).ToLowerInvariant() + ")");
                     }
-                    File.WriteAllText(d.FileName, sb.ToString(), new UTF8Encoding(true));
+                    // Con los permisos normales del usuario: donde elija guardarlo puede haber un enlace que lleve a otro sitio.
+                    UTF8Encoding utf8 = new UTF8Encoding(true);
+                    List<byte> bytes = new List<byte>(utf8.GetPreamble());
+                    bytes.AddRange(utf8.GetBytes(sb.ToString()));
+                    UserRights.Write(d.FileName, bytes.ToArray());
                     string folder = Path.GetDirectoryName(d.FileName);
                     App.ToastMsg("Informe guardado", "Abrir carpeta", () => MainForm.OpenFolder(folder));
                 }

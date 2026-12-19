@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using TweakLedger.Core;
+using TweakLedger.Tweaks;
 
 namespace TweakLedger
 {
@@ -12,13 +13,21 @@ namespace TweakLedger
 
         private static BackupStore Journal(string dir) { return Json.Deserialize<BackupStore>(JournalText(dir)); }
 
-        /// <summary>Anota un cambio inventado en el diario de una carpeta, como hace el programa al aplicar un ajuste.</summary>
+        /// <summary>Anota un cambio de una opción de Windows en el diario de una carpeta, como hace el programa al aplicar un ajuste.</summary>
         private static void AddToJournal(string dir, string tweakId, DateTime when)
+        {
+            AddToJournal(dir, when, new UndoEntry { TweakId = tweakId, Kind = "reg", Target = @"HKCU\Control Panel\Desktop", Name = "MenuShowDelay", Existed = true, ValueKind = "String", Data = "400" });
+        }
+
+        private static void AddToJournal(string dir, DateTime when, params UndoEntry[] entries)
         {
             string file = Path.Combine(dir, "backup.json");
             BackupStore s = File.Exists(file) ? Journal(dir) : new BackupStore();
-            s.Entries.Add(new UndoEntry { TweakId = tweakId, Kind = "reg", Target = @"HKCU\Software\Prueba", Name = tweakId, Existed = true, ValueKind = "DWord", Data = "1" });
-            s.Applied[tweakId] = Fmt.Now();
+            foreach (UndoEntry e in entries)
+            {
+                s.Entries.Add(e);
+                s.Applied[e.TweakId] = Fmt.Now();
+            }
             Directory.CreateDirectory(dir);
             Json.WriteFile(file, s);
             File.SetLastWriteTimeUtc(file, when);
@@ -34,93 +43,101 @@ namespace TweakLedger
             return string.Join("\n", l.ToArray());
         }
 
+        private static string NewFolder(params string[] parts)
+        {
+            string dir = Path.Combine(parts);
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
         /// <summary>Traslado de los datos de cuando el programa se llamaba FrameForge, con carpetas y datos inventados.</summary>
         private static void TestLegacyData(TestLog T)
         {
             string root = Path.Combine(Path.GetTempPath(), "tweakledger-selftest-traslado-" + Guid.NewGuid().ToString("N"));
             DateTime day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            Func<string, string, string, LegacyResult> adopt = (from, to, aside) => LegacyData.Adopt(from, null, to, aside, JournalGuard.WhyNot);
             try
             {
-                string old = Path.Combine(root, AppInfo.LegacyName), now = Path.Combine(root, AppInfo.Name), detail;
+                string old = Path.Combine(root, AppInfo.LegacyName), now = NewFolder(root, AppInfo.Name);
 
-                // 1. Un PC que nunca tuvo la versión anterior: no se crea nada.
-                LegacyOutcome r = LegacyData.Adopt(old, now, out detail);
-                T.Check("Sin datos antiguos no hace nada", r == LegacyOutcome.Nothing && !Directory.Exists(now), r.ToString());
+                // 1. Un PC que nunca tuvo la versión anterior: no hay nada que traer.
+                LegacyResult r = adopt(old, now, null);
+                T.Check("Sin datos antiguos no trae nada", r.Outcome == LegacyOutcome.Nothing && r.Warnings().Count == 0 && !File.Exists(Path.Combine(now, "backup.json")) &&
+                    !File.Exists(Path.Combine(now, "settings.json")), r.Outcome.ToString());
 
                 // 2. Primer arranque con datos antiguos.
-                string copy = Path.Combine(old, "files", "prueba-20260101000000-juego.ini");
+                now = NewFolder(root, "primero", AppInfo.Name);
+                // El diario solo nombra el archivo del juego: al traerlo no se toca. Ha de ser el de este equipo, que es el único que pasa el filtro.
+                string ini = GameLocator.FortniteIni();
+                string copy = Path.Combine(old, "files", "fortnite-ini-20260101000000-GameUserSettings.ini");
                 WriteText(copy, "[Juego]\r\nCalidad=1\r\n");
-                WriteText(Path.Combine(old, "settings.json"), "{\"SettingsVersion\":2,\"BoostAuto\":true}");
+                WriteText(Path.Combine(old, "settings.json"), "{\"SettingsVersion\":2,\"BoostAuto\":true,\"BoostActions\":{\"una app\":2},\"Ui\":{\"boostConfirmed\":\"una app\",\"optTab\":\"gpu\"}}");
                 WriteText(Path.Combine(old, "logs", AppInfo.LegacyName.ToLowerInvariant() + "-20260101.log"), "registro antiguo");
-                BackupStore s = new BackupStore();
-                s.Entries.Add(new UndoEntry { TweakId = "prueba-archivo", Kind = "file", Target = Path.Combine(root, "juego.ini"), Name = "juego.ini", Existed = true, Data = copy });
-                s.Applied["prueba-archivo"] = Fmt.Now();
-                Json.WriteFile(Path.Combine(old, "backup.json"), s);
-                AddToJournal(old, "prueba-registro", day);
+                AddToJournal(old, day, new UndoEntry { TweakId = "fortnite-ini", Kind = "file", Target = ini, Name = "GameUserSettings.ini", Existed = true, Data = copy });
+                AddToJournal(old, "menu-delay", day);
                 string before = Snapshot(old);
-                r = LegacyData.Adopt(old, now, out detail);
+                r = adopt(old, now, null);
                 BackupStore got = Journal(now);
-                T.Check("Primer arranque: trae el diario completo",
-                    r == LegacyOutcome.Copied && got.Entries.Count == 2 && got.Applied.Count == 2 && got.Entries[1].Name == "prueba-registro" && got.Entries[1].Data == "1", detail);
+                T.Check("Primer arranque: trae el diario completo", r.Outcome == LegacyOutcome.Copied && r.Entries == 2 && r.Refused == 0 && r.Warnings().Count == 0 &&
+                    got.Entries.Count == 2 && got.Applied.Count == 2 && got.Entries[1].Name == "MenuShowDelay" && got.Entries[1].Data == "400", r.Entries + " y " + r.Refused);
                 T.Check("Primer arranque: las copias de archivos del diario apuntan a la carpeta nueva",
-                    got.Entries[0].Data == Path.Combine(now, "files", Path.GetFileName(copy)) && File.ReadAllText(got.Entries[0].Data) == File.ReadAllText(copy), null);
-                T.Check("Primer arranque: trae los ajustes y el registro, este con el nombre nuevo",
-                    File.ReadAllText(Path.Combine(now, "settings.json")) == File.ReadAllText(Path.Combine(old, "settings.json")) &&
-                    File.Exists(Path.Combine(now, "logs", AppInfo.Name.ToLowerInvariant() + "-20260101.log")), null);
+                    got.Entries[0].Data == Path.Combine(now, "files", Path.GetFileName(copy)) && File.ReadAllText(got.Entries[0].Data) == File.ReadAllText(copy), got.Entries[0].Data);
+                UserSettings us = Json.Deserialize<UserSettings>(File.ReadAllText(Path.Combine(now, "settings.json")));
+                T.Check("Primer arranque: trae los ajustes, y cerrar programas sin preguntar se vuelve a confirmar",
+                    us.BoostAuto && us.BoostActions["una app"] == 2 && us.Ui["optTab"] == "gpu" && !us.Ui.ContainsKey(UserSettings.BoostConfirmedKey), null);
+                T.Check("Primer arranque: trae el registro, con el nombre nuevo",
+                    File.ReadAllText(Path.Combine(now, "logs", AppInfo.Name.ToLowerInvariant() + "-20260101.log")) == "registro antiguo", null);
                 T.Check("La carpeta antigua queda como estaba", Snapshot(old) == before, null);
 
                 // 3. Los arranques siguientes no tienen nada que hacer.
                 before = Snapshot(now);
-                r = LegacyData.Adopt(old, now, out detail);
-                T.Check("Segundo arranque: no vuelve a copiar", r == LegacyOutcome.Nothing && Snapshot(now) == before, r.ToString());
+                r = adopt(old, now, null);
+                T.Check("Segundo arranque: no vuelve a copiar", r.Outcome == LegacyOutcome.Nothing && Snapshot(now) == before, r.Outcome.ToString());
 
-                // 4. Se volvió a usar la versión antigua sin haber cambiado nada aquí: sus cambios también se traen, sin pisar los ajustes.
-                WriteText(Path.Combine(now, "settings.json"), "{\"SettingsVersion\":2,\"BoostAuto\":false}");
-                AddToJournal(old, "prueba-despues", day.AddDays(1));
-                r = LegacyData.Adopt(old, now, out detail);
-                T.Check("Cambios posteriores con la versión antigua: se traen si el diario de aquí sigue intacto",
-                    r == LegacyOutcome.Copied && Journal(now).Entries.Count == 3 && File.ReadAllText(Path.Combine(now, "settings.json")).Contains("false"), r.ToString());
-
-                // 5. Cada diario cambió por su lado: no se mezclan y se avisa una sola vez.
-                AddToJournal(now, "prueba-aqui", day.AddDays(2));
-                AddToJournal(old, "prueba-alli", day.AddDays(3));
+                // 4. FrameForge cambia después: sus cambios ya no se traen, porque en su carpeta escribe cualquiera. Se avisa una sola vez.
                 string mine = JournalText(now);
-                r = LegacyData.Adopt(old, now, out detail);
-                string told = detail;
-                LegacyOutcome again = LegacyData.Adopt(old, now, out detail);
-                T.Check("Dos diarios distintos: no se mezclan y se avisa una sola vez",
-                    r == LegacyOutcome.Separate && !string.IsNullOrEmpty(told) && again == LegacyOutcome.Nothing && JournalText(now) == mine, r + ", " + again);
+                AddToJournal(old, "menu-delay", day.AddDays(3));
+                r = adopt(old, now, null);
+                LegacyResult again = adopt(old, now, null);
+                T.Check("Cambios posteriores con la versión antigua: no tocan este diario y se avisa una sola vez",
+                    r.Outcome == LegacyOutcome.Separate && r.Warnings().Count == 1 && again.Outcome == LegacyOutcome.Nothing && JournalText(now) == mine, r.Outcome + ", " + again.Outcome);
 
-                // 6. Traslado cortado a medias (un apagón, por ejemplo): el siguiente arranque lo repite entero.
-                string half = Path.Combine(root, "a medias");
-                WriteText(Path.Combine(half, LegacyData.NoteName), "estado=copiando\r\n");
+                // 5. Traslado cortado a medias (un apagón, por ejemplo): el siguiente arranque lo repite entero.
+                string half = NewFolder(root, "a medias");
+                WriteText(Path.Combine(half, LegacyData.NoteName), "estado=copiando\r\norigen=" + old + "\r\n");
                 WriteText(Path.Combine(half, "backup.json"), "{\"Entries\":[");
-                r = LegacyData.Adopt(old, half, out detail);
-                T.Check("Traslado cortado a medias: se repite entero", r == LegacyOutcome.Copied && Journal(half).Entries.Count == 4 && File.Exists(Path.Combine(half, "settings.json")), r.ToString());
+                r = adopt(old, half, null);
+                T.Check("Traslado cortado a medias: se repite entero", r.Outcome == LegacyOutcome.Copied && Journal(half).Entries.Count == 3 && File.Exists(Path.Combine(half, "settings.json")), r.Outcome.ToString());
 
-                // 7. La carpeta nueva ya tenía su propio diario.
+                // 6. La carpeta nueva ya tenía su propio diario.
                 string own = Path.Combine(root, "propio");
-                AddToJournal(own, "prueba-propia", day);
-                r = LegacyData.Adopt(old, own, out detail);
-                T.Check("Un diario propio no se pisa", r == LegacyOutcome.Separate && Journal(own).Entries.Count == 1 && Journal(own).Applied.ContainsKey("prueba-propia"), r.ToString());
+                AddToJournal(own, "menu-delay", day);
+                r = adopt(old, own, null);
+                T.Check("Un diario propio no se pisa", r.Outcome == LegacyOutcome.Separate && Journal(own).Entries.Count == 1, r.Outcome.ToString());
 
-                // 8. Otro programa tiene abierto el diario antiguo: falla a la vista, sin dejar uno vacío, y el siguiente intento lo completa.
-                string busy = Path.Combine(root, "en uso");
+                // 7. Otro programa tiene abierto el diario antiguo: falla a la vista, sin dejar uno vacío, y el siguiente intento lo completa.
+                string busy = NewFolder(root, "en uso");
                 bool threw = false;
                 using (new FileStream(Path.Combine(old, "backup.json"), FileMode.Open, FileAccess.Read, FileShare.None))
                 {
-                    try { LegacyData.Adopt(old, busy, out detail); }
+                    try { adopt(old, busy, null); }
                     catch (IOException) { threw = true; }
                 }
                 bool none = !File.Exists(Path.Combine(busy, "backup.json"));
-                r = LegacyData.Adopt(old, busy, out detail);
-                T.Check("Diario antiguo en uso: falla a la vista y se completa al reintentar", threw && none && r == LegacyOutcome.Copied && Journal(busy).Entries.Count == 4, r.ToString());
+                r = adopt(old, busy, null);
+                T.Check("Diario antiguo en uso: falla a la vista y se completa al reintentar", threw && none && r.Outcome == LegacyOutcome.Copied && Journal(busy).Entries.Count == 3, r.Outcome.ToString());
 
-                // 9. Diario antiguo dañado: se copia tal cual; al leerlo se usará su copia .bak, como siempre.
-                string broken = Path.Combine(root, "roto"), fromBroken = Path.Combine(root, "desde roto");
+                // 8. Diario antiguo dañado: se usa su copia .bak; si tampoco se entiende, se dice y no se inventa uno vacío.
+                string broken = Path.Combine(root, "roto"), fromBroken = NewFolder(root, "desde roto");
+                AddToJournal(broken, "menu-delay", day);
+                File.Move(Path.Combine(broken, "backup.json"), Path.Combine(broken, "backup.json.bak"));
                 WriteText(Path.Combine(broken, "backup.json"), "{\"Entries\":[ esto no es un diario");
-                r = LegacyData.Adopt(broken, fromBroken, out detail);
-                T.Check("Diario antiguo dañado: se copia tal cual", r == LegacyOutcome.Copied && JournalText(fromBroken) == JournalText(broken), r.ToString());
+                r = adopt(broken, fromBroken, null);
+                T.Check("Diario antiguo dañado: trae lo que dice su copia .bak", r.Outcome == LegacyOutcome.Copied && !r.Unreadable && Journal(fromBroken).Entries.Count == 1, r.Outcome.ToString());
+                WriteText(Path.Combine(broken, "backup.json.bak"), "tampoco");
+                string fromWorse = NewFolder(root, "desde peor");
+                r = adopt(broken, fromWorse, null);
+                T.Check("Diario antiguo sin arreglo: lo dice", r.Unreadable && r.Warnings().Count == 1 && !File.Exists(Path.Combine(fromWorse, "backup.json")), null);
             }
             finally { try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { } }
 

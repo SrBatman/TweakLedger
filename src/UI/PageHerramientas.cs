@@ -230,12 +230,14 @@ namespace TweakLedger.UI
         {
             WindowsPanel p = r.Data as WindowsPanel;
             if (p == null || Ui.Static) return;
-            string err = WindowsPanels.Open(p);
-            if (err != null)
+            string err = null;
+            App.RunRead("abrir " + p.Title, () => { err = WindowsPanels.Open(p); }, ex =>
             {
+                if (ex != null) err = ex.Message;
+                if (err == null) return;
                 Logger.Warn("No se pudo abrir {0}: {1}", p.Title, err);
                 App.ShowResult(Tone.Warning, "No se pudo abrir " + p.Title + ".", false, false);
-            }
+            });
         }
 
         private void ResetNetwork()

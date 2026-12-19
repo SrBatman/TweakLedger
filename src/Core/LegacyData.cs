@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace TweakLedger.Core
@@ -12,50 +13,125 @@ namespace TweakLedger.Core
     {
         /// <summary>No había nada nuevo que traer.</summary>
         Nothing,
-        /// <summary>Se acaban de copiar a la carpeta nueva.</summary>
+        /// <summary>Se acaban de traer a la carpeta nueva.</summary>
         Copied,
-        /// <summary>FrameForge tiene cambios que esta carpeta no conoce y aquí ya hay otros: cada diario se queda con los suyos.</summary>
+        /// <summary>FrameForge tiene cambios que este diario no conoce: cada programa se queda con los suyos.</summary>
         Separate
     }
 
+    /// <summary>Lo que hizo un arranque con los datos de antes.</summary>
+    public sealed class LegacyResult
+    {
+        public LegacyOutcome Outcome;
+        /// <summary>
+        /// Carpeta de datos en la que otros podían escribir y de la que se trajo lo que se reconoció: la que hubo que apartar, o la
+        /// que usaba la versión 3.4.0. null si no hubo ninguna.
+        /// </summary>
+        public string Aside;
+        /// <summary>Entradas de diario que se trajeron, y las que no pasaron el filtro.</summary>
+        public int Entries, Refused;
+        /// <summary>Había un diario, pero no se pudo leer.</summary>
+        public bool Unreadable;
+        /// <summary>Carpeta de la que salió lo que no se trajo: allí sigue todo.</summary>
+        public string Source;
+
+        /// <summary>Lo que el usuario tiene que saber, como pares de frase y explicación. Vacío si todo fue bien.</summary>
+        public List<string[]> Warnings()
+        {
+            List<string[]> l = new List<string[]>();
+            if (Aside != null)
+                l.Add(new[] { "Otras cuentas de este equipo podían cambiar los datos de TweakLedger.",
+                    "Ahora están en una carpeta nueva que solo puede cambiar un administrador, con lo que se ha reconocido de la anterior. La anterior queda en " +
+                    Aside + " y puedes borrarla cuando veas que tu Historial está completo." });
+            if (Outcome == LegacyOutcome.Separate)
+                l.Add(new[] { "Hay cambios hechos con " + AppInfo.LegacyName + " que no salen en este Historial.",
+                    "Para revertirlos, abre " + AppInfo.LegacyName + "." });
+            if (Unreadable)
+                l.Add(new[] { "El Historial anterior no se ha podido leer.",
+                    "Lo que tenías aplicado sigue puesto, pero no se puede revertir desde aquí. El archivo está en " + Source + "." });
+            if (Refused > 0)
+                l.Add(new[] { Refused == 1 ? "Un cambio del Historial anterior no se ha traído." : Refused + " cambios del Historial anterior no se han traído.",
+                    "No coinciden con nada que haga TweakLedger y cualquier programa pudo escribirlos, así que revertirlos no sería seguro. El motivo de cada uno está en la " +
+                    "página Registro, y todo sigue en " + Source + "." });
+            return l;
+        }
+    }
+
     /// <summary>
-    /// Hasta la versión 3.3.1 el programa se llamaba FrameForge y guardaba su diario en %ProgramData%\FrameForge. Sin ese diario no
-    /// se puede deshacer lo que ya está aplicado, así que el primer arranque con el nombre nuevo lo copia a la carpeta nueva. La
-    /// antigua solo se lee: quien vuelva a abrir aquella versión encuentra sus datos como estaban.
+    /// Prepara la carpeta de datos al arrancar. Primero se asegura de que es de fiar (ver ProtectedFolder); si no lo es, la aparta y
+    /// empieza otra. Después trae lo que hubiera en la apartada y, solo la primera vez, lo que las versiones anteriores guardaron
+    /// en ProgramData: la 3.4.0 en %ProgramData%\TweakLedger y las que se llamaban FrameForge, hasta la 3.3.1, en
+    /// %ProgramData%\FrameForge. Sin ese diario no se puede deshacer lo que ya está aplicado.
+    ///
+    /// En todas esas carpetas podía escribir cualquiera, y lo que dice el diario se ejecuta después como administrador. Por eso no
+    /// se copia ningún archivo tal cual: se lee su contenido y cada entrada pasa por un filtro (ver JournalGuard). Las de
+    /// ProgramData nunca se cambian: quien vuelva a abrir una versión anterior encuentra sus datos como estaban.
     /// </summary>
     public static class LegacyData
     {
-        /// <summary>Nota que deja el traslado en la carpeta nueva: si terminó, qué diario antiguo conoce y cuál escribió él.</summary>
+        /// <summary>Nota que queda en la carpeta de datos: si ya se trajo todo y qué diario de FrameForge se conoce.</summary>
         public const string NoteName = "traslado.txt";
 
-        private const string Journal = "backup.json", Settings = "settings.json", Previous = ".bak";
+        private const string Journal = "backup.json", Settings = "settings.json", Previous = ".bak", Files = "files", Logs = "logs";
         private const string Copying = "copiando", Done = "listo";
+        private const int MaxBytes = 16 << 20, MaxEntries = 5000, MaxLogs = 60, MaxLogBytes = 4 << 20;
 
         /// <summary>Resultado de este arranque, para que la ventana lo cuente.</summary>
-        public static LegacyOutcome Outcome { get; private set; }
+        public static LegacyResult Result { get; private set; }
 
         /// <summary>
-        /// Se llama al arrancar, antes de leer o escribir ningún dato propio (el registro incluido). Si el diario o los ajustes no se
-        /// pueden copiar, lanza la excepción: seguir con un diario vacío dejaría sin deshacer lo que ya está aplicado.
+        /// Se llama al arrancar, antes de leer o escribir ningún dato propio (el registro incluido). Si la carpeta no se puede
+        /// proteger, o no se puede leer lo que había en otra, lanza una excepción con el texto para el usuario: seguir con un diario
+        /// vacío dejaría sin deshacer lo que ya está aplicado, y seguir con uno ajeno sería obedecer a quien lo escribió.
         /// </summary>
-        public static void AtStartup()
+        /// <param name="whyNot">Motivo para no aceptar una entrada de un diario que pudo escribir cualquiera; null = se acepta.</param>
+        public static void AtStartup(Func<UndoEntry, string> whyNot)
         {
-            if (!Directory.Exists(AppInfo.LegacyDataDir)) return;
-            string detail;
+            Result = new LegacyResult();
+            bool real = !AppInfo.CustomData;
+            if (real && AppInfo.ProgramDir.Length == 0) throw new IOException("Windows no dice dónde está la carpeta Archivos de programa, y ahí guarda TweakLedger lo que cambia.");
+            if (real && !Elevation.IsAdmin())
+            {
+                // Sin permisos no se puede proteger nada, y tampoco se podría aplicar ni revertir: solo se lee lo que haya, si es de fiar.
+                ProtectedFolder rules = ProtectedFolder.ForAdmins;
+                string why = Directory.Exists(AppInfo.DataDir) ? rules.WhyNotParent(AppInfo.DataDir) ?? rules.WhyNot(AppInfo.DataDir, Files, Logs) : null;
+                if (why != null)
+                    throw new IOException("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger (" + why + ").\n\n" +
+                        "Ábrelo como administrador (clic derecho > «Ejecutar como administrador») y la cambiará por una segura.");
+                AppInfo.DataReady = true;
+                return;
+            }
             Mutex one = null;
             bool mine = false;
             try
             {
-                // Dos arranques a la vez no pueden estar copiando los mismos archivos.
+                // Dos arranques a la vez no pueden estar trayendo los mismos archivos.
                 try
                 {
                     one = new Mutex(false, @"Global\TweakLedger-traslado");
                     mine = one.WaitOne(15000);
-                    if (!mine) throw new TimeoutException("otro arranque de TweakLedger los está copiando todavía");
+                    if (!mine) throw new IOException("Otro arranque de TweakLedger está preparando todavía la carpeta de datos. Vuelve a abrirlo en un momento.");
                 }
                 catch (AbandonedMutexException) { mine = true; }
                 catch (UnauthorizedAccessException) { }   // lo creó un arranque con más permisos
-                Outcome = Adopt(AppInfo.LegacyDataDir, Path.Combine(AppInfo.DataRoot, AppInfo.Name), out detail);
+
+                string aside = null;
+                if (real)
+                {
+                    aside = Secure(AppInfo.DataDir, ProtectedFolder.ForAdmins);
+                    AppInfo.DataReady = true;
+                }
+                try { Result = Adopt(AppInfo.LegacyDataDir, AppInfo.FormerDataDir, AppInfo.DataDir, aside, whyNot); }
+                catch (Exception ex)
+                {
+                    throw new IOException("No se pudieron traer los datos que ya tenías: " + ex.Message + "\n\n" +
+                        "Sin ellos no sabría deshacer lo que ya tienes aplicado, así que no se abre. Siguen donde estaban.\n\nVuelve a abrirlo en un momento.", ex);
+                }
+                finally
+                {
+                    // Después de traer el registro anterior: si se anotara antes, el de hoy ya existiría y no se traería.
+                    if (aside != null) Logger.Warn("La carpeta de datos no era de fiar ({0}). Queda apartada en {1}", lastReason, aside);
+                }
             }
             finally
             {
@@ -65,119 +141,266 @@ namespace TweakLedger.Core
                     one.Dispose();
                 }
             }
-            if (Outcome == LegacyOutcome.Copied) Logger.Info("{0}", detail);
-            else if (Outcome == LegacyOutcome.Separate) Logger.Warn("{0}", detail);
         }
 
-        /// <summary>Trae a newDir lo que falte de legacyDir. Solo trabaja con esas dos carpetas: la autoprueba le da otras.</summary>
-        public static LegacyOutcome Adopt(string legacyDir, string newDir, out string detail)
+        private static string lastReason;
+
+        /// <summary>
+        /// Deja esa carpeta creada y con los permisos que debe tener. Si la que hay no es de fiar le cambia el nombre, y devuelve la
+        /// ruta en la que queda. Lanza una excepción si no se puede: con una carpeta ajena no se sigue.
+        /// </summary>
+        internal static string Secure(string dir, ProtectedFolder rules)
         {
-            detail = null;
-            string note = Path.Combine(newDir, NoteName), newJournal = Path.Combine(newDir, Journal), newSettings = Path.Combine(newDir, Settings);
-            Dictionary<string, string> last = ReadNote(note);
-            bool done = last["estado"] == Done, interrupted = last["estado"] == Copying;
-            string theirs = Print(Path.Combine(legacyDir, Journal));
-
-            bool journal = theirs.Length > 0 && !(done && theirs == last["diario"]);
-            bool settings = !done && File.Exists(Path.Combine(legacyDir, Settings)) && !File.Exists(newSettings);
-            if (!journal && !settings) return LegacyOutcome.Nothing;
-
-            // El diario de aquí solo se reemplaza si es la copia que hizo un traslado anterior y nadie lo ha cambiado desde entonces.
-            // Mezclar dos diarios podría perder el valor original de algún ajuste: en ese caso cada uno se queda con lo suyo.
-            string ours = Print(newJournal);
-            if (journal && !interrupted && ours.Length > 0 && ours != last["copia"])
+            // La de encima no se aparta: en Archivos de programa solo pudo dejarla así un administrador, y puede que TweakLedger se
+            // haya abierto desde ella.
+            string parent = Path.GetDirectoryName(dir), above;
+            try
             {
-                WriteNote(note, Done, legacyDir, theirs, last["copia"]);   // así se avisa una sola vez por cada cambio
-                detail = "Hay cambios hechos con " + AppInfo.LegacyName + " que no están en este diario. Para revertirlos, abre " + AppInfo.LegacyName +
-                         " (su diario sigue en " + legacyDir + ").";
-                return LegacyOutcome.Separate;
+                rules.Create(parent);       // si ya existe no la toca
+                above = rules.WhyNotParent(dir);
             }
+            catch (IOException ex) { above = ex.Message; }
+            catch (UnauthorizedAccessException ex) { above = ex.Message; }
+            if (above != null)
+                throw new IOException("TweakLedger guarda sus datos dentro de " + parent + ", y esa carpeta no es segura (" + above + ").\n\n" +
+                    "Lo que hubiera en ella se ejecutaría como administrador, así que TweakLedger no la usa ni se abre.\n\n" +
+                    "Cámbiale el nombre a esa carpeta y vuelve a abrirlo: creará una nueva.");
 
-            Directory.CreateDirectory(newDir);
-            WriteNote(note, Copying, legacyDir, "", "");
-            int files = 0, logs = 0;
-            if (journal)
+            string aside = null, trouble = null;
+            for (int attempt = 0; attempt < 10; attempt++)
             {
-                string[] copies = FilesIn(legacyDir, "files");
-                if (copies.Length > 0) Directory.CreateDirectory(Path.Combine(newDir, "files"));
-                foreach (string f in copies) CopyWhole(f, Path.Combine(newDir, "files", Path.GetFileName(f)));
-                files = copies.Length;
-                CopyWhole(Path.Combine(legacyDir, Journal + Previous), newJournal + Previous);
-                CopyWhole(Path.Combine(legacyDir, Journal), newJournal);
-                Repoint(newJournal, legacyDir, newDir);
+                if (trouble != null) Thread.Sleep(300);      // algo la tiene abierta: suele ser cosa de un momento
+                trouble = null;
+                try
+                {
+                    if (!File.Exists(dir)) rules.Create(dir);
+                    string why = rules.WhyNot(dir, Files, Logs);
+                    if (why == null) return aside;
+                    lastReason = why;
+                    string moved = ProtectedFolder.SetAside(dir);
+                    if (aside == null) aside = moved;        // si apareciera otra después, la de antes es la primera
+                }
+                catch (IOException ex) { trouble = ex.Message; }
+                catch (UnauthorizedAccessException ex) { trouble = ex.Message; }
             }
-            if (settings)
+            if (lastReason == null) throw new IOException("No se pudo preparar la carpeta de datos de TweakLedger, " + dir + ": " + trouble);
+            throw new IOException("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger (" + lastReason + "), y Windows no deja apartarla" +
+                (trouble != null ? ": " + trouble : ".") + "\n\nLo que hay en ella se ejecutaría como administrador, así que TweakLedger no la usa ni se abre.\n\n" +
+                "Reinicia el equipo y vuelve a abrirlo. Si sigue igual, cambia el nombre de esta carpeta: " + dir);
+        }
+
+        /// <summary>
+        /// Trae a newDir lo que falte de las otras. Solo trabaja con las carpetas que recibe: la autoprueba le da las suyas.
+        /// legacyDir es la de FrameForge y formerDir la de la versión 3.4.0; las dos pueden ser null.
+        /// </summary>
+        internal static LegacyResult Adopt(string legacyDir, string formerDir, string newDir, string aside, Func<UndoEntry, string> whyNot)
+        {
+            LegacyResult r = new LegacyResult();
+            string note = Path.Combine(newDir, NoteName);
+            Dictionary<string, string> last = ParseNote(File.Exists(note) ? File.ReadAllText(note, Encoding.UTF8) : "");
+
+            // Carpetas de TweakLedger en las que podía escribir cualquiera, de la más reciente a la más antigua: la que se apartó en
+            // este arranque (o en uno que se cortó antes de traer todo lo suyo) y la de la versión 3.4.0, que solo cuenta mientras
+            // aquí no haya nada. Se deja de buscar en cuanto una trae algún cambio.
+            bool interrupted = last["estado"] == Copying, empty = last["estado"] == "" && !File.Exists(Path.Combine(newDir, Journal));
+            if (aside == null && interrupted && last["origen"].StartsWith(newDir + ProtectedFolder.AsideMark, StringComparison.OrdinalIgnoreCase))
+                aside = last["origen"];
+            List<string> ours = new List<string>();
+            if (aside != null) ours.Add(aside);
+            if (formerDir != null && Directory.Exists(formerDir) &&
+                (aside != null || empty || (interrupted && string.Equals(last["origen"], formerDir, StringComparison.OrdinalIgnoreCase))))
+                ours.Add(formerDir);
+            foreach (string from in ours)
             {
-                CopyWhole(Path.Combine(legacyDir, Settings + Previous), newSettings + Previous);
-                CopyWhole(Path.Combine(legacyDir, Settings), newSettings);
+                WriteNote(note, Copying, from, "");
+                last = ParseNote(ReadText(from, NoteName));
+                int had = r.Entries, refused = r.Refused;
+                bool settings = Bring(from, newDir, AppInfo.Name, whyNot, r);
+                // La apartada se cuenta siempre, porque ya no está donde estaba. La otra, solo si tenía algo.
+                if (r.Aside == null && (from == aside || settings || r.Entries > had || r.Refused > refused || r.Unreadable)) r.Aside = from;
+                Logger.Info("Traído de {0}: {1} cambios del diario ({2} sin reconocer)", from, r.Entries - had, r.Refused - refused);
+                if (r.Entries > 0) break;
             }
-            if (!done) logs = CopyLogs(legacyDir, newDir);
-            WriteNote(note, Done, legacyDir, theirs, journal ? Print(newJournal) : "");
-            detail = "Datos de " + AppInfo.LegacyName + " copiados desde " + legacyDir + ": " + (journal ? "diario" : "") + (journal && settings ? " y " : "") +
-                     (settings ? "ajustes" : "") + " (" + files + " copias de archivos, " + logs + " registros). Aquella carpeta queda como estaba.";
-            return LegacyOutcome.Copied;
+            // Lo que la nota de aquella carpeta diga de FrameForge solo vale si allí estaba también el diario con lo suyo.
+            if (ours.Count > 0 && (last["estado"] != Done || r.Entries == 0)) last = ParseNote("");
+
+            string theirs = legacyDir == null ? "" : Print(Path.Combine(legacyDir, Journal));
+            bool done = last["estado"] == Done;
+            interrupted = last["estado"] == Copying;
+            if (done || (!interrupted && File.Exists(Path.Combine(newDir, Journal))))
+            {
+                // Lo de FrameForge se trae una sola vez: a partir de ahí su carpeta, en la que puede escribir cualquiera, ya no cambia
+                // este diario. Mezclar dos diarios, además, podría perder el valor original de algún ajuste.
+                if (theirs.Length > 0 && theirs != last["diario"])
+                {
+                    r.Outcome = LegacyOutcome.Separate;
+                    Logger.Warn("Hay cambios hechos con {0} que no están en este diario. Para revertirlos, abre {0} (su diario sigue en {1}).", AppInfo.LegacyName, legacyDir);
+                }
+                if (done && r.Outcome == LegacyOutcome.Nothing && r.Aside == null) return r;
+            }
+            else if (legacyDir != null && Directory.Exists(legacyDir))
+            {
+                WriteNote(note, Copying, legacyDir, "");
+                int before = r.Entries, refused = r.Refused;
+                bool settings = Bring(legacyDir, newDir, AppInfo.LegacyName, whyNot, r);
+                if (r.Entries > before || settings) r.Outcome = LegacyOutcome.Copied;
+                Logger.Info("Datos de {0} traídos de {1}: {2} cambios del diario ({3} sin reconocer){4}. Aquella carpeta queda como estaba.",
+                    AppInfo.LegacyName, legacyDir, r.Entries - before, r.Refused - refused, settings ? " y los ajustes" : "");
+            }
+            WriteNote(note, Done, legacyDir ?? "", theirs);      // así se avisa una sola vez por cada cambio
+            return r;
+        }
+
+        // ------------------------------------------------------------------ traer de una carpeta en la que podía escribir cualquiera
+
+        /// <summary>Trae el registro, el diario y los ajustes. Devuelve si trajo los ajustes; lo demás queda en r.</summary>
+        private static bool Bring(string from, string to, string name, Func<UndoEntry, string> whyNot, LegacyResult r)
+        {
+            BringLogs(from, to, name);      // antes de escribir nada en el de hoy
+            BringJournal(from, to, whyNot, r);
+            string target = Path.Combine(to, Settings);
+            UserSettings s = File.Exists(target) ? null : ReadJson<UserSettings>(from, Settings);
+            if (s == null) return false;
+            // El permiso para cerrar programas sin preguntar no se hereda de un archivo que pudo escribir otro: se pide una vez más.
+            if (s.Ui != null) s.Ui.Remove(UserSettings.BoostConfirmedKey);
+            Json.WriteFile(target, s);
+            return true;
+        }
+
+        private static void BringJournal(string from, string to, Func<UndoEntry, string> whyNot, LegacyResult r)
+        {
+            string target = Path.Combine(to, Journal);
+            BackupStore mine = new BackupStore();
+            if (File.Exists(Path.Combine(from, Journal)))
+            {
+                BackupStore theirs = ReadJson<BackupStore>(from, Journal) ?? ReadJson<BackupStore>(from, Journal + Previous);
+                if (theirs == null || theirs.Entries == null) { r.Unreadable = true; r.Source = from; }
+                else foreach (UndoEntry e in theirs.Entries)
+                {
+                    string why = e == null ? "está vacía" : mine.Entries.Count >= MaxEntries ? "hay demasiadas" : whyNot(e);
+                    if (why == null && e.Kind == "file") why = BringCopy(e, from, to);
+                    if (why != null)
+                    {
+                        r.Source = from;
+                        if (++r.Refused <= 200) Logger.Warn("Del diario anterior no se trae {0}: {1}", e == null ? "una entrada" : OneLine(e.TweakId + " " + e.Kind + " " + e.Target + " " + e.Name), why);
+                        continue;
+                    }
+                    string when;
+                    if (theirs.Applied == null || !theirs.Applied.TryGetValue(e.TweakId, out when) || !IsDate(when)) when = IsDate(e.Timestamp) ? e.Timestamp : Fmt.Now();
+                    if (!IsDate(e.Timestamp)) e.Timestamp = when;
+                    mine.Entries.Add(e);
+                    mine.Applied[e.TweakId] = when;
+                }
+            }
+            r.Entries += mine.Entries.Count;
+            if (mine.Entries.Count > 0) Json.WriteFile(target, mine);
+            else File.Delete(target);       // lo que dejara un intento anterior que se cortó
+        }
+
+        /// <summary>Trae la copia de un archivo que guardó el diario y hace que la entrada apunte a ella. null si salió bien.</summary>
+        private static string BringCopy(UndoEntry e, string from, string to)
+        {
+            // De la ruta anotada solo vale el nombre: las copias están siempre en la misma carpeta, y allí empiezan por el ajuste.
+            string name = (e.Data ?? "").Substring((e.Data ?? "").LastIndexOf('\\') + 1);
+            if (!name.StartsWith(e.TweakId + "-", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                return "no dice dónde está su copia";
+            byte[] b;
+            try { b = SafeFile.Read(from, Files + "\\" + name, MaxBytes); }
+            catch (IOException) { throw; }
+            catch (Exception ex) { return ex.Message; }
+            if (b == null) return "falta su copia";
+            string dir = Path.Combine(to, Files);
+            Directory.CreateDirectory(dir);
+            e.Data = Path.Combine(dir, name);
+            File.WriteAllBytes(e.Data, b);
+            return null;
+        }
+
+        /// <summary>El registro solo se consulta: lo que no se pueda traer se queda sin traer.</summary>
+        private static void BringLogs(string from, string to, string name)
+        {
+            string was = name.ToLowerInvariant() + "-", now = AppInfo.Name.ToLowerInvariant() + "-", dir = Path.Combine(to, Logs);
+            List<string> days = new List<string>();
+            try
+            {
+                if (!Directory.Exists(Path.Combine(from, Logs))) return;
+                foreach (string f in Directory.GetFiles(Path.Combine(from, Logs), was + "*.log"))
+                {
+                    string day = Path.GetFileName(f).Substring(was.Length);
+                    if (Regex.IsMatch(day, @"\A\d{8}\.log\z")) days.Add(day);
+                }
+                Directory.CreateDirectory(dir);
+            }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+            days.Sort(StringComparer.Ordinal);
+            for (int i = Math.Max(0, days.Count - MaxLogs); i < days.Count; i++)
+            {
+                try
+                {
+                    string target = Path.Combine(dir, now + days[i]);
+                    byte[] b = File.Exists(target) ? null : SafeFile.Read(from, Logs + "\\" + was + days[i], MaxLogBytes);
+                    if (b != null) File.WriteAllBytes(target, b);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                catch (InvalidDataException) { }
+            }
         }
 
         // ------------------------------------------------------------------ piezas
 
-        private static string[] FilesIn(string dir, string sub)
+        private static string ReadText(string dir, string name)
         {
-            string d = Path.Combine(dir, sub);
-            return Directory.Exists(d) ? Directory.GetFiles(d) : new string[0];
-        }
-
-        /// <summary>Copia un archivo de forma que en el destino solo aparezca entero.</summary>
-        private static void CopyWhole(string from, string to)
-        {
-            if (!File.Exists(from)) return;
-            File.Copy(from, to + ".tmp", true);
-            File.Delete(to);
-            File.Move(to + ".tmp", to);
-        }
-
-        /// <summary>El registro solo se consulta: si algún archivo no se puede copiar, el traslado sigue.</summary>
-        private static int CopyLogs(string legacyDir, string newDir)
-        {
-            int n = 0;
-            string was = AppInfo.LegacyName.ToLowerInvariant() + "-", now = AppInfo.Name.ToLowerInvariant() + "-";
             try
             {
-                string[] logs = FilesIn(legacyDir, "logs");
-                if (logs.Length > 0) Directory.CreateDirectory(Path.Combine(newDir, "logs"));
-                foreach (string f in logs)
-                {
-                    string name = Path.GetFileName(f);
-                    if (name.StartsWith(was, StringComparison.OrdinalIgnoreCase)) name = now + name.Substring(was.Length);
-                    string to = Path.Combine(newDir, "logs", name);
-                    if (File.Exists(to)) continue;
-                    File.Copy(f, to);
-                    n++;
-                }
+                byte[] b = SafeFile.Read(dir, name, MaxBytes);
+                return b == null ? "" : Text(b);
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-            return n;
+            catch (UnauthorizedAccessException) { return ""; }
+            catch (InvalidDataException) { return ""; }
         }
 
-        /// <summary>Las copias de archivos se anotan en el diario con su ruta completa: pasan a apuntar a las de la carpeta nueva.</summary>
-        private static void Repoint(string journal, string legacyDir, string newDir)
+        /// <summary>
+        /// null si el archivo no está, o si no es un archivo normal o no se entiende (se anota por qué). Que otro programa lo tenga
+        /// abierto es otra cosa, y pasajera: se lanza la excepción para volver a intentarlo.
+        /// </summary>
+        private static T ReadJson<T>(string dir, string name) where T : class
         {
-            BackupStore s;
-            try { s = Json.Deserialize<BackupStore>(File.ReadAllText(journal, Encoding.UTF8)); }
-            catch (ArgumentException) { return; }           // dañado: Backup lo detecta al leerlo y usa la copia .bak
-            catch (InvalidOperationException) { return; }
-            if (s == null || s.Entries == null) return;
-            string prefix = legacyDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            bool changed = false;
-            foreach (UndoEntry e in s.Entries)
+            try
             {
-                if (e == null || e.Data == null || !e.Data.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                string here = Path.Combine(newDir, e.Data.Substring(prefix.Length));
-                if (!File.Exists(here)) continue;
-                e.Data = here;
-                changed = true;
+                byte[] b = SafeFile.Read(dir, name, MaxBytes);
+                return b == null ? null : Json.Deserialize<T>(Text(b));
             }
-            if (changed) Json.WriteFile(journal, s);
+            catch (IOException) { throw; }
+            catch (Exception ex)
+            {
+                Logger.Warn("No se puede usar {0} de {1}: {2}", name, dir, OneLine(ex.Message));
+                return null;
+            }
+        }
+
+        private static string Text(byte[] b)
+        {
+            using (StreamReader r = new StreamReader(new MemoryStream(b), Encoding.UTF8)) return r.ReadToEnd();
+        }
+
+        /// <summary>Un texto ajeno, en una sola línea y sin pasarse, para el registro.</summary>
+        private static string OneLine(string s)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (char c in s)
+            {
+                if (sb.Length == 300) return sb.Append('…').ToString();
+                sb.Append(char.IsControl(c) ? ' ' : c);
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsDate(string s)
+        {
+            DateTime d;
+            return DateTime.TryParseExact(s, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
         }
 
         /// <summary>Fecha y tamaño de un archivo: basta para saber si cambió. Vacío si no existe.</summary>
@@ -187,28 +410,26 @@ namespace TweakLedger.Core
             return f.Exists ? f.LastWriteTimeUtc.ToString("o", CultureInfo.InvariantCulture) + " " + f.Length.ToString(CultureInfo.InvariantCulture) : "";
         }
 
-        private static Dictionary<string, string> ReadNote(string path)
+        private static Dictionary<string, string> ParseNote(string text)
         {
             Dictionary<string, string> d = new Dictionary<string, string>();
-            d["estado"] = d["diario"] = d["copia"] = "";
-            if (!File.Exists(path)) return d;
-            foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+            d["estado"] = d["origen"] = d["diario"] = "";
+            foreach (string line in text.Split('\n'))
             {
                 int eq = line.IndexOf('=');
-                if (eq > 0) d[line.Substring(0, eq)] = line.Substring(eq + 1);
+                if (eq > 0) d[line.Substring(0, eq)] = line.Substring(eq + 1).TrimEnd('\r');
             }
             return d;
         }
 
-        private static void WriteNote(string path, string state, string from, string theirs, string copy)
+        private static void WriteNote(string path, string state, string from, string theirs)
         {
             File.WriteAllLines(path, new[]
             {
-                "TweakLedger usa este archivo para no copiar dos veces los datos de cuando se llamaba " + AppInfo.LegacyName + ".",
+                "TweakLedger usa este archivo para no traer dos veces los datos de cuando se llamaba " + AppInfo.LegacyName + ".",
                 "estado=" + state,
                 "origen=" + from,
-                "diario=" + theirs,
-                "copia=" + copy
+                "diario=" + theirs
             }, new UTF8Encoding(false));
         }
     }

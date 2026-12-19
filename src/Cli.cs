@@ -15,8 +15,8 @@ namespace TweakLedger
     ///   --analyze  [archivo]  diagnostico + estado de cada optimizacion (solo lectura)
     ///   --selftest [archivo]  pruebas internas: respaldo/restauracion en una clave de prueba de HKCU,
     ///                         edicion de INI en un archivo temporal y lecturas del sistema (no modifica Windows)
-    /// Con --datos [carpeta], cualquiera de ellos usa esa carpeta en lugar de %ProgramData% para el diario, los ajustes y el
-    /// registro: así se prueba una compilación sin tocar los datos reales del equipo.
+    /// Con --datos [carpeta], cualquiera de ellos usa esa carpeta en lugar de la suya de Archivos de programa para el diario, los ajustes y
+    /// el registro: así se prueba una compilación sin tocar los datos reales del equipo.
     /// </summary>
     internal static partial class Cli
     {
@@ -88,6 +88,7 @@ namespace TweakLedger
 
             Run(T, "Respaldo y restauracion del registro", () => TestRegistryBackup(T));
             Run(T, "Traslado de los datos de FrameForge (carpetas temporales; nunca las reales)", () => TestLegacyData(T));
+            Run(T, "Protección frente a otras cuentas y programas (carpetas propias en %TEMP%)", () => TestSecurity(T));
             Run(T, "Edicion de INI", () => TestIni(T));
             Run(T, "Funciones auxiliares", () => TestHelpers(T));
             Run(T, "Driver AMD (cliente real contra un driver simulado)", () => TestAmd(T));
@@ -381,7 +382,7 @@ namespace TweakLedger
             string sim = Path.Combine(Path.GetTempPath(), "tweakledger-adlx-sim-" + Guid.NewGuid().ToString("N") + ".txt");
             try
             {
-                Environment.SetEnvironmentVariable(AdlxLoader.SimulationVariable, sim);    // la heredan los procesos auxiliares
+                AdlxLoader.Simulation = sim;
                 Backup.Forget(idAnti);
                 Backup.Forget(idLat);
                 File.WriteAllText(sim, "chill=1\r\nafmf=1\r\n");    // Chill y Boost se excluyen en el driver real: nunca los dos
@@ -452,7 +453,7 @@ namespace TweakLedger
             }
             finally
             {
-                Environment.SetEnvironmentVariable(AdlxLoader.SimulationVariable, null);
+                AdlxLoader.Simulation = null;
                 Backup.Forget(idAnti);
                 Backup.Forget(idLat);
                 Amd.Invalidate();

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using TweakLedger.Core;
 
 namespace TweakLedger.Tweaks
@@ -235,15 +234,15 @@ namespace TweakLedger.Tweaks
             new WindowsPanel("Fecha y hora", "control.exe", "timedate.cpl")
         };
 
-        /// <summary>Abre el panel. Devuelve null o el error.</summary>
+        /// <summary>
+        /// Abre el panel con los permisos normales del usuario, como desde el menú Inicio: el que necesita los de administrador los
+        /// pide él. Con los de TweakLedger, todo lo que se abriera después desde esa ventana correría como administrador. Espera al
+        /// Explorador, que puede tardar: no se llama desde el hilo de la ventana. Devuelve null o el error.
+        /// </summary>
         public static string Open(WindowsPanel p)
         {
-            try
-            {
-                Process.Start(Shell.Sys(p.Exe), p.Args);
-                return null;
-            }
-            catch (Exception ex) { return ex.Message; }
+            // En la carpeta de Windows: ahí se buscan los que se piden por su nombre (.cpl y .msc).
+            return Unelevated.Start(Shell.Sys(p.Exe), p.Args, Environment.SystemDirectory);
         }
     }
 }

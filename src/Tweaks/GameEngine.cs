@@ -286,7 +286,7 @@ namespace TweakLedger.Tweaks
                 Directory.CreateDirectory(AppInfo.FilesBackupDir);
                 string copy = Path.Combine(AppInfo.FilesBackupDir,
                     tweakId + "-" + DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "-" + Path.GetFileName(file));
-                File.Copy(file, copy, true);
+                File.WriteAllBytes(copy, UserRights.Read(file));
                 return copy;
             }
             catch (Exception ex)

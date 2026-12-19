@@ -215,7 +215,7 @@ namespace TweakLedger.UI
             try
             {
                 Logger.Info("Reinicio de Windows solicitado por el usuario");
-                System.Diagnostics.Process.Start(Shell.Sys("shutdown.exe"), "/r /t 5 /c \"TweakLedger: reinicio para completar los cambios\"");
+                Shell.Start(Shell.Sys("shutdown.exe"), "/r /t 5 /c \"TweakLedger: reinicio para completar los cambios\"");
             }
             catch (Exception ex)
             {

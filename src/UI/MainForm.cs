@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using TweakLedger.Core;
@@ -266,11 +266,18 @@ namespace TweakLedger.UI
         /// <summary>Cuenta qué pasó al arrancar con los datos de cuando el programa se llamaba FrameForge (ver LegacyData).</summary>
         private void TellLegacyData()
         {
-            if (Ui.Static) return;
-            if (LegacyData.Outcome == LegacyOutcome.Copied)
-                ToastMsg("Tus datos de FrameForge, el nombre anterior de TweakLedger, ya están aquí.");
-            else if (LegacyData.Outcome == LegacyOutcome.Separate)
-                ShowResult(Tone.Warning, "Hay cambios hechos con FrameForge que no salen en este Historial. Para revertirlos, abre FrameForge.", false, false);
+            if (Ui.Static || LegacyData.Result == null) return;
+            List<string[]> warnings = LegacyData.Result.Warnings();
+            if (warnings.Count == 0)
+            {
+                if (LegacyData.Result.Outcome == LegacyOutcome.Copied)
+                    ToastMsg("Tus datos de FrameForge, el nombre anterior de TweakLedger, ya están aquí.");
+                return;
+            }
+            List<string[]> lines = new List<string[]>();
+            foreach (string[] w in warnings) lines.Add(new[] { "warn", w[0], w[1] });
+            SetDetails("Tus datos de antes", lines);
+            ShowResult(Tone.Warning, warnings[0][0], true, false);
         }
 
         /// <summary>Diálogo modal. En modo captura no se muestra nunca y devuelve "descartado".</summary>
@@ -379,8 +386,14 @@ namespace TweakLedger.UI
         internal static void OpenFolder(string path)
         {
             if (Ui.Static) return;
-            try { Process.Start("explorer.exe", "\"" + path + "\""); }
-            catch (Exception ex) { Logger.Warn("No se pudo abrir {0}: {1}", path, ex.Message); }
+            string explorer = Path.Combine(Path.GetDirectoryName(Environment.SystemDirectory), "explorer.exe");
+            // Con los permisos normales del usuario: desde una ventana del Explorador con los de TweakLedger se abriría como
+            // administrador todo lo demás. En otro hilo, porque espera a que el Explorador responda.
+            System.Threading.ThreadPool.QueueUserWorkItem(state =>
+            {
+                string error = Unelevated.Start(explorer, "\"" + path + "\"", null);
+                if (error != null) Logger.Warn("No se pudo abrir {0}: {1}", path, error);
+            });
         }
 
         internal static void CopyText(string text)

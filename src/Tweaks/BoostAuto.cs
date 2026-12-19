@@ -188,6 +188,8 @@ namespace TweakLedger.Tweaks
         public const string TweakId = "boost-autostart";
         /// <summary>Tipo de entrada del diario: una tarea programada que creó TweakLedger (al revertir se borra).</summary>
         public const string TaskKind = "logontask";
+        /// <summary>Tipo de entrada del diario: la copia del programa que abre esa tarea (al revertir se borra; ver InstalledCopy).</summary>
+        public const string CopyKind = "logoncopy";
         public const string TaskName = "TweakLedger Game Boost";
         /// <summary>La misma tarea creada por las versiones que se llamaban FrameForge: abre aquel ejecutable, así que sobra junto a la nueva.</summary>
         public const string LegacyTaskName = AppInfo.LegacyName + " Game Boost";
@@ -323,11 +325,6 @@ namespace TweakLedger.Tweaks
             catch { return null; }
         }
 
-        public static string CurrentExe()
-        {
-            return System.Reflection.Assembly.GetEntryAssembly().Location;
-        }
-
         /// <summary>
         /// Definición de la tarea: al iniciar sesión ese usuario (30 s después, para no competir con el arranque), abre
         /// TweakLedger con --tray usando los permisos más altos de su cuenta, sin límite de tiempo y con prioridad normal.
@@ -375,7 +372,7 @@ namespace TweakLedger.Tweaks
   </Settings>
   <Actions Context=""Author"">
     <Exec>
-      <Command>{EXE}</Command>
+      <Command>""{EXE}""</Command>
       <Arguments>{ARG}</Arguments>
     </Exec>
   </Actions>
@@ -408,17 +405,100 @@ namespace TweakLedger.Tweaks
             return Between(taskXml, "<Arguments>", "</Arguments>") ?? "";
         }
 
+        /// <summary>Cuenta con la que corre una tarea ya registrada (su identificador de seguridad), o null.</summary>
+        public static string UserOf(string taskXml)
+        {
+            string user = Between(Between(taskXml, "<Principals>", "</Principals>"), "<UserId>", "</UserId>");
+            return user != null && user.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase) ? user : null;
+        }
+
+        private static bool OpensCopy(string taskXml)
+        {
+            return string.Equals(CommandOf(taskXml), InstalledCopy.Real.Exe, StringComparison.OrdinalIgnoreCase) &&
+                   ArgumentsOf(taskXml).IndexOf(TrayArg, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         /// <summary>
-        /// Aplicado = la tarea existe, está habilitada y abre ESTA copia de TweakLedger. Parcial = existe pero está deshabilitada, apunta
-        /// a otra copia o es la que dejó una versión llamada FrameForge.
+        /// Nombre de la tarea de inicio que hizo TweakLedger, con el de hoy o con el de cuando se llamaba FrameForge; null si no hay.
+        /// La suya es la que se abre con permisos de administrador. Una cuenta de administrador que no ha pedido permisos no
+        /// puede registrar una tarea así, y la de una cuenta normal se abre sin ellos ponga lo que ponga: otra tarea con el mismo
+        /// nombre no es de TweakLedger, y lo que diga no se sigue.
+        /// </summary>
+        private static string OwnTask()
+        {
+            foreach (string name in new[] { TaskName, LegacyTaskName })
+                if (Tasks.RunsElevated(@"\" + name) == true) return name;
+            return null;
+        }
+
+        /// <summary>
+        /// Aplicado = la tarea existe, está habilitada y abre la copia protegida. Parcial = existe pero está deshabilitada, abre otro
+        /// archivo, falta la copia o es la tarea que dejó una versión llamada FrameForge.
         /// </summary>
         public static TweakState AutostartState()
         {
-            string xml = Tasks.Xml(@"\" + TaskName);
-            if (xml == null) return Tasks.Xml(@"\" + LegacyTaskName) == null ? TweakState.NotApplied : TweakState.Partial;
-            bool same = string.Equals(CommandOf(xml), CurrentExe(), StringComparison.OrdinalIgnoreCase) &&
-                        ArgumentsOf(xml).IndexOf(TrayArg, StringComparison.OrdinalIgnoreCase) >= 0;
-            return same && Tasks.IsEnabled(@"\" + TaskName) == true ? TweakState.Applied : TweakState.Partial;
+            string name = OwnTask();
+            if (name != TaskName) return name == null ? TweakState.NotApplied : TweakState.Partial;
+            return OpensCopy(Tasks.Xml(@"\" + TaskName)) && Tasks.IsEnabled(@"\" + TaskName) == true && InstalledCopy.Real.Trusted ? TweakState.Applied : TweakState.Partial;
+        }
+
+        /// <summary>
+        /// Al abrir la ventana: si TweakLedger se abre con Windows, deja su copia en esta versión. También pasa a la copia una tarea de
+        /// las que hacían las versiones anteriores, que abrían el programa en la carpeta donde estuviera. Si el usuario borró o
+        /// deshabilitó la tarea por su cuenta, no se toca.
+        ///
+        /// Se decide por la tarea y no por el diario: la de una versión anterior abre con permisos de administrador un programa que
+        /// está donde otros pueden cambiarlo, y hay que pasarla a la copia aunque su anotación no se haya podido traer.
+        /// </summary>
+        public static void RefreshAutostart()
+        {
+            try
+            {
+                string name = OwnTask();
+                if (name == null || Tasks.IsEnabled(@"\" + name) != true) return;
+                string xml = Tasks.Xml(@"\" + name);
+                if (xml == null) return;
+                if (name == TaskName && OpensCopy(xml) && !InstalledCopy.Real.Outdated) return;
+                string user = UserOf(xml);      // sigue siendo la de la misma cuenta, aunque la ventana la abra otra
+                if (user == null && WhyNoAutostart() != null) return;
+                Ctx ctx = new Ctx(TweakId);
+                ctx.Log("El inicio con Windows se pone al día");
+                PutAutostart(ctx, user);
+            }
+            catch (Exception ex) { Logger.Warn("No se pudo poner al día el inicio con Windows: {0}", ex.Message); }
+        }
+
+        private static void PutAutostart(Ctx ctx, string userSid)
+        {
+            if (userSid == null) using (WindowsIdentity me = WindowsIdentity.GetCurrent()) userSid = me.User.Value;
+            InstalledCopy copy = InstalledCopy.Real;
+            bool hadTask = Tasks.RunsElevated(@"\" + TaskName) == true, hadCopy = File.Exists(copy.Exe), hadEntries = Backup.HasEntries(TweakId);
+            // Se anota antes de hacerlo. La copia va primero porque se revierte en orden inverso: antes la tarea y después lo que abre.
+            if (!hadCopy) ctx.Record(CopyKind, null, copy.Exe, false, null, null);
+            ctx.Record(TaskKind, null, TaskName, false, null, null);
+            string err = null;
+            try
+            {
+                if (copy.Update()) ctx.Log("Copia de TweakLedger {0} guardada en {1}", AppInfo.Version, copy.Exe);
+            }
+            catch (IOException ex) { err = ex.Message; }
+            catch (UnauthorizedAccessException ex) { err = ex.Message; }
+            // Una tarea con este nombre que no hizo TweakLedger (ver OwnTask) se quita antes: registrada encima seguiría siendo de quien la creó.
+            if (err == null && !hadTask) Tasks.Delete(TaskName, out err);
+            if (err == null && Tasks.Register(TaskName, TaskXml(copy.Exe, userSid), out err))
+            {
+                ctx.Log("Tarea '{0}' {1}: abre {2} {3} al iniciar sesión", TaskName, hadTask ? "actualizada" : "creada", copy.Exe, TrayArg);
+                if (!Tasks.Delete(LegacyTaskName, out err)) ctx.Warn("No se pudo quitar la tarea anterior '{0}': {1}", LegacyTaskName, err);
+                return;
+            }
+            ctx.Warn("No se pudo crear la tarea de inicio: {0}", err);
+            if (hadTask) return;
+            // No llegó a ponerse: no queda nada que deshacer.
+            if (!hadEntries) Backup.Forget(TweakId);
+            if (hadCopy) return;
+            try { copy.Remove(); }
+            catch (IOException ex) { ctx.Log("La copia {0} no se pudo quitar: {1}", copy.Exe, ex.Message); }
+            catch (UnauthorizedAccessException ex) { ctx.Log("La copia {0} no se pudo quitar: {1}", copy.Exe, ex.Message); }
         }
 
         /// <summary>Motivo por el que este equipo o esta cuenta no puede abrir TweakLedger con Windows, o null.</summary>
@@ -441,29 +521,15 @@ namespace TweakLedger.Tweaks
             t.Category = Catalog.CatJuegos;
             t.Name = AutostartTitle;
             t.Description = "Crea una tarea programada de Windows («" + TaskName + "») que abre TweakLedger junto al reloj, sin ventana, medio minuto después de iniciar sesión. " +
-                            "Así Game Boost automático funciona sin abrir TweakLedger a mano. Al revertirlo, la tarea se borra.";
+                            "Así Game Boost automático funciona sin abrir TweakLedger a mano. Lo que abre es una copia que se guarda en Archivos de programa, donde solo un " +
+                            "administrador puede cambiarla. Al revertirlo se borran la tarea y la copia, salvo que sea la que está abierta.";
             t.Impact = "Bajo";
             t.Risk = Risk.Seguro;
             t.Hidden = true;
             t.NoDrift = true;
             t.Unavailable = WhyNoAutostart;
             t.Check = AutostartState;
-            t.Apply = ctx =>
-            {
-                string exe = CurrentExe();
-                string xml = TaskXml(exe, WindowsIdentity.GetCurrent().User.Value);
-                bool existed = Tasks.Xml(@"\" + TaskName) != null;
-                ctx.Record(TaskKind, null, TaskName, false, null, null);   // se anota antes de crearla
-                string err;
-                if (Tasks.Register(TaskName, xml, out err))
-                {
-                    ctx.Log("Tarea '{0}' {1}: abre {2} {3} al iniciar sesión", TaskName, existed ? "actualizada" : "creada", exe, TrayArg);
-                    if (!Tasks.Delete(LegacyTaskName, out err)) ctx.Warn("No se pudo quitar la tarea anterior '{0}': {1}", LegacyTaskName, err);
-                    return;
-                }
-                ctx.Warn("No se pudo crear la tarea de inicio: {0}", err);
-                if (!existed) Backup.Forget(TweakId);                      // no llegó a crearse: no hay nada que deshacer
-            };
+            t.Apply = ctx => PutAutostart(ctx, null);
             return t;
         }
     }

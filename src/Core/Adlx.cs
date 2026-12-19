@@ -407,17 +407,11 @@ namespace TweakLedger.Core
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int DTerminate();
 
         /// <summary>
-        /// Solo para pruebas: si esta variable de entorno apunta a un archivo, el proceso auxiliar no toca ningún driver. Usa el
-        /// driver simulado y guarda su estado en ese archivo, para que la autoprueba recorra el camino completo (ajuste, proceso
-        /// auxiliar, diario y reversión) en un equipo sin gráfica AMD.
+        /// Solo para pruebas: con este archivo, el proceso auxiliar no toca ningún driver. Usa el driver simulado y guarda su estado en
+        /// él, para que la autoprueba recorra el camino completo (ajuste, proceso auxiliar, diario y reversión) en un equipo sin gráfica
+        /// AMD. El proceso auxiliar lo recibe en su orden, y no en una variable de entorno, que podría poner cualquier programa.
         /// </summary>
-        public const string SimulationVariable = "TWEAKLEDGER_ADLX_SIM";
-
-        private static string SimulationFile()
-        {
-            try { return Environment.GetEnvironmentVariable(SimulationVariable); }
-            catch { return null; }
-        }
+        internal static string Simulation;
 
         private static AmdState RunSimulated(string file, bool allowIntegrated, List<KeyValuePair<string, bool>> changes)
         {
@@ -449,7 +443,7 @@ namespace TweakLedger.Core
         {
             get
             {
-                if (!string.IsNullOrEmpty(SimulationFile())) return true;
+                if (Simulation != null) return true;
                 try { return File.Exists(DllPath); } catch { return false; }
             }
         }
@@ -461,8 +455,7 @@ namespace TweakLedger.Core
 
         public static AmdState Run(bool allowIntegrated, List<KeyValuePair<string, bool>> changes)
         {
-            string simulation = SimulationFile();
-            if (!string.IsNullOrEmpty(simulation)) return RunSimulated(simulation, allowIntegrated, changes);
+            if (Simulation != null) return RunSimulated(Simulation, allowIntegrated, changes);
 
             AmdState st = new AmdState();
             if (!Present) { st.Error = "el driver no incluye la librería ADLX"; return st; }
@@ -501,12 +494,15 @@ namespace TweakLedger.Core
     }
 
     /// <summary>
-    /// Proceso auxiliar: TweakLedger.exe --amd-helper archivo read|set discrete|any [clave=0|1 ...].
+    /// Proceso auxiliar: TweakLedger.exe --amd-helper archivo read|set discrete|any [clave=0|1 ...] [--simulado archivo].
     /// Hace una sola cosa con el driver AMD, escribe el resultado en el archivo y termina. Si la librería del driver
     /// fallara, se cae este proceso y no la ventana.
     /// </summary>
     public static class AmdHelper
     {
+        /// <summary>Lo que precede al archivo del driver simulado (ver AdlxLoader.Simulation). Va al final.</summary>
+        internal const string SimulationArg = "--simulado";
+
         [HandleProcessCorruptedStateExceptions, SecurityCritical]
         public static int Execute(string[] args)
         {
@@ -516,11 +512,14 @@ namespace TweakLedger.Core
             {
                 bool set = args.Length > 2 && args[2] == "set";
                 bool any = args.Length > 3 && args[3] == "any";
+                int end = Array.IndexOf(args, SimulationArg);
+                if (end < 0) end = args.Length;
+                else if (end + 1 < args.Length) AdlxLoader.Simulation = args[end + 1];
                 List<KeyValuePair<string, bool>> changes = null;
                 if (set)
                 {
                     changes = new List<KeyValuePair<string, bool>>();
-                    for (int i = 4; i < args.Length; i++)
+                    for (int i = 4; i < end; i++)
                     {
                         int eq = args[i].IndexOf('=');
                         if (eq <= 0) continue;

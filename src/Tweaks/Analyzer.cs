@@ -639,7 +639,7 @@ namespace TweakLedger.Tweaks
         public static string Get(string path, string section, string key)
         {
             string current = null;
-            foreach (string raw in File.ReadAllLines(path))
+            foreach (string raw in UserRights.Run(() => File.ReadAllLines(path)))
             {
                 string line = raw.Trim();
                 if (line.StartsWith("[") && line.EndsWith("]")) { current = line.Substring(1, line.Length - 2); continue; }
@@ -654,7 +654,7 @@ namespace TweakLedger.Tweaks
         /// <summary>Fija clave=valor dentro de la seccion (la crea si no existe). Conserva la codificacion original.</summary>
         public static void Set(string path, string section, IDictionary<string, string> values)
         {
-            byte[] bytes = File.ReadAllBytes(path);
+            byte[] bytes = UserRights.Read(path);
             Encoding enc = DetectEncoding(bytes);
             string text = enc.GetString(bytes);
             if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
@@ -707,7 +707,7 @@ namespace TweakLedger.Tweaks
             byte[] all = new byte[pre.Length + body.Length];
             Buffer.BlockCopy(pre, 0, all, 0, pre.Length);
             Buffer.BlockCopy(body, 0, all, pre.Length, body.Length);
-            File.WriteAllBytes(path, all);
+            UserRights.Write(path, all);
         }
     }
 }

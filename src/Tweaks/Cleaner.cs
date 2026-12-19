@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using TweakLedger.Core;
 
 namespace TweakLedger.Tweaks
@@ -25,7 +26,30 @@ namespace TweakLedger.Tweaks
         public Func<CleanReport> Clean;
     }
 
-    /// <summary>Limpieza de archivos basura. Nunca sigue enlaces/uniones (reparse points).</summary>
+    /// <summary>Una carpeta que se limpia, y con qué permisos.</summary>
+    internal sealed class CleanFolder
+    {
+        public readonly string Path;
+        /// <summary>
+        /// Es de Windows: se limpia como administrador, y solo si está en su sitio de verdad. Las demás son del usuario y se limpian
+        /// con los permisos normales de su cuenta (ver UserRights).
+        /// </summary>
+        public readonly bool OfWindows;
+
+        public CleanFolder(string path, bool ofWindows)
+        {
+            Path = path;
+            OfWindows = ofWindows;
+        }
+
+        public T Do<T>(Func<T> work) { return OfWindows ? work() : UserRights.Run(work); }
+    }
+
+    /// <summary>
+    /// Limpieza de archivos basura. En varias de estas carpetas puede escribir cualquiera, y mientras se limpian otro programa podría
+    /// cambiar una subcarpeta por un enlace a otro sitio. Por eso cada archivo se abre, se comprueba dónde está de verdad y se borra
+    /// ese mismo (ver SafeFile): no se sigue ningún enlace ni se borra nada que esté fuera.
+    /// </summary>
     public static class Cleaner
     {
         private static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -52,14 +76,16 @@ namespace TweakLedger.Tweaks
             }
         }
 
+        private static bool OldEnough(DateTime createdUtc, DateTime writtenUtc, TimeSpan minAge)
+        {
+            DateTime limit = DateTime.UtcNow - minAge;
+            return minAge <= TimeSpan.Zero || (writtenUtc < limit && createdUtc < limit);
+        }
+
         private static bool OldEnough(FileInfo f, TimeSpan minAge)
         {
             if (minAge <= TimeSpan.Zero) return true;
-            try
-            {
-                DateTime limit = DateTime.UtcNow - minAge;
-                return f.LastWriteTimeUtc < limit && f.CreationTimeUtc < limit;
-            }
+            try { return OldEnough(f.CreationTimeUtc, f.LastWriteTimeUtc, minAge); }
             catch { return false; }
         }
 
@@ -109,17 +135,20 @@ namespace TweakLedger.Tweaks
             return IsSafeRoot(t) ? t : null;
         }
 
-        public static long DirSize(string path, TimeSpan minAge, string pattern)
+        internal static long DirSize(CleanFolder folder, TimeSpan minAge, string pattern)
         {
-            long total = 0;
-            if (!IsSafeRoot(path)) return 0;
-            Walk(new DirectoryInfo(path), f =>
+            return folder.Do(() =>
             {
-                if (pattern != null && !Matches(f.Name, pattern)) return;
-                if (!OldEnough(f, minAge)) return;
-                try { total += f.Length; } catch { }
-            }, 0);
-            return total;
+                long total = 0;
+                if (!IsSafeRoot(folder.Path)) return total;
+                Walk(new DirectoryInfo(folder.Path), f =>
+                {
+                    if (pattern != null && !Matches(f.Name, pattern)) return;
+                    if (!OldEnough(f, minAge)) return;
+                    try { total += f.Length; } catch { }
+                }, 0);
+                return total;
+            });
         }
 
         private static bool Matches(string name, string pattern)
@@ -134,71 +163,205 @@ namespace TweakLedger.Tweaks
                    name.EndsWith(post, StringComparison.OrdinalIgnoreCase);
         }
 
-        public static CleanReport CleanDir(string path, TimeSpan minAge, string pattern, CleanReport rep)
+        internal static CleanReport CleanDir(CleanFolder folder, TimeSpan minAge, string pattern, CleanReport rep)
         {
             if (rep == null) rep = new CleanReport();
-            if (!IsSafeRoot(path))
+            if (string.IsNullOrEmpty(folder.Path) || !Directory.Exists(folder.Path)) return rep;
+            return folder.Do(() =>
             {
-                if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) Logger.Warn("Limpieza: se omite {0} (carpeta protegida o enlace)", path);
-                return rep;
-            }
-            DirectoryInfo root = new DirectoryInfo(path);
-            Walk(root, f =>
-            {
-                if (pattern != null && !Matches(f.Name, pattern)) return;
-                if (!OldEnough(f, minAge)) return;
-                try
+                using (SafeFile root = OpenRoot(folder))
                 {
-                    long len = f.Length;
-                    if ((f.Attributes & FileAttributes.ReadOnly) != 0) f.Attributes = FileAttributes.Normal;
-                    f.Delete();
-                    rep.Freed += len;
+                    if (root == null)
+                    {
+                        Logger.Warn("Limpieza: se omite {0} (carpeta protegida o enlace)", folder.Path);
+                        return rep;
+                    }
+                    DirectoryInfo dir = new DirectoryInfo(folder.Path);
+                    Walk(dir, f =>
+                    {
+                        if (pattern != null && !Matches(f.Name, pattern)) return;
+                        if (OldEnough(f, minAge)) DeleteFile(f.FullName, root, minAge, rep);
+                    }, 0);
+                    if (pattern == null) RemoveEmptyDirs(dir, root, minAge, 0);
+                }
+                return rep;
+            });
+        }
+
+        /// <summary>La carpeta abierta, para que nadie la cambie por otra mientras se limpia. null si no es una que se deba limpiar.</summary>
+        private static SafeFile OpenRoot(CleanFolder folder)
+        {
+            if (!IsSafeRoot(folder.Path)) return null;
+            SafeFile root = SafeFile.Hold(folder.Path);
+            if (root == null) return null;
+            bool inPlace = !folder.OfWindows || string.Equals(root.RealPath, Path.GetFullPath(folder.Path).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+            if (root.IsFolder && !root.IsLink && inPlace) return root;
+            root.Dispose();
+            return null;
+        }
+
+        /// <summary>Borra un archivo solo si está de verdad dentro de esa carpeta. Si es un enlace, borra el enlace y no aquello a lo que apunta.</summary>
+        internal static void DeleteFile(string path, SafeFile root, TimeSpan minAge, CleanReport rep)
+        {
+            try
+            {
+                using (SafeFile f = SafeFile.ForDeleting(path))
+                {
+                    if (f == null) return;                      // ya no está
+                    if (f.IsFolder || !f.IsInside(root) || !OldEnough(f.CreatedUtc, f.WrittenUtc, minAge) || !f.Delete())
+                    {
+                        rep.Skipped++;
+                        return;
+                    }
+                    if (f.Links == 1) rep.Freed += f.Length;    // con otro nombre en otra carpeta, su contenido sigue en el disco
                     rep.Deleted++;
                 }
-                catch { rep.Skipped++; }
-            }, 0);
-            if (pattern == null) RemoveEmptyDirs(root, minAge, 0);
-            return rep;
+            }
+            catch { rep.Skipped++; }
         }
 
         /// <summary>Borra subcarpetas vacias que tambien sean antiguas (no las que una app acaba de crear).</summary>
-        private static void RemoveEmptyDirs(DirectoryInfo dir, TimeSpan minAge, int depth)
+        private static void RemoveEmptyDirs(DirectoryInfo dir, SafeFile root, TimeSpan minAge, int depth)
         {
             if (depth > 64) return;
             DirectoryInfo[] subs;
             try { subs = dir.GetDirectories(); } catch { return; }
-            DateTime limit = DateTime.UtcNow - minAge;
             foreach (DirectoryInfo d in subs)
             {
                 try
                 {
                     if ((d.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    RemoveEmptyDirs(d, minAge, depth + 1);
-                    d.Refresh();
-                    if (minAge > TimeSpan.Zero && (d.CreationTimeUtc >= limit || d.LastWriteTimeUtc >= limit)) continue;
-                    if (d.GetFileSystemInfos().Length == 0) d.Delete(false);
+                    RemoveEmptyDirs(d, root, minAge, depth + 1);
+                    using (SafeFile f = SafeFile.ForDeleting(d.FullName))
+                    {
+                        // Windows no borra una carpeta que no esté vacía.
+                        if (f != null && f.IsFolder && !f.IsLink && f.IsInside(root) && OldEnough(f.CreatedUtc, f.WrittenUtc, minAge)) f.Delete();
+                    }
                 }
                 catch { }
             }
         }
 
-        private static void DeleteFile(string path, CleanReport rep)
+        // ------------------------------------------------------------------ papelera
+        /// <summary>
+        /// Las carpetas de la Papelera de esta cuenta, una por disco. En un disco sin permisos por archivo (FAT, exFAT) hay una
+        /// sola para todas las cuentas.
+        /// </summary>
+        private static List<string> Bins()
         {
+            List<string> all = new List<string>();
+            string account;
+            using (WindowsIdentity me = WindowsIdentity.GetCurrent()) account = me.User.Value;
+            foreach (DriveInfo d in DriveInfo.GetDrives())
+            {
+                try
+                {
+                    if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                    string bin = Path.Combine(d.RootDirectory.FullName, "$Recycle.Bin");
+                    bool shared = d.DriveFormat.IndexOf("FAT", StringComparison.OrdinalIgnoreCase) >= 0;
+                    all.Add(shared ? bin : Path.Combine(bin, account));
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return all;
+        }
+
+        /// <summary>
+        /// Vacía la Papelera de esta cuenta en un disco. Se hace aquí, archivo por archivo (ver DeleteFile), y no con la función
+        /// de Windows que vacía la Papelera: esa trabajaría con los permisos de administrador de TweakLedger en una carpeta donde
+        /// escribe cualquier programa del usuario.
+        ///
+        /// Primero con los permisos normales de la cuenta, que es de quien es la carpeta. Lo que así no se deja (lo que se borró
+        /// de una carpeta de programas llega a la Papelera con los permisos de allí, y la cuenta sola no puede quitarlo) se quita
+        /// después como administrador, y eso solo si la carpeta está en su sitio de verdad, igual que con las de Windows.
+        /// </summary>
+        private static void EmptyAccountBin(string path, CleanReport rep)
+        {
+            CleanReport own = new CleanReport();
+            if (!EmptyBin(new CleanFolder(path, false), own)) return;
+            rep.Freed += own.Freed;
+            rep.Deleted += own.Deleted;
+            if (own.Skipped > 0 && !(Elevation.IsAdmin() && EmptyBin(new CleanFolder(path, true), rep))) rep.Skipped += own.Skipped;
+        }
+
+        /// <summary>
+        /// Vacía una carpeta de la Papelera. Dentro, cada cosa borrada es una pareja: $R… con lo que se borró (un archivo o una
+        /// carpeta entera) y $I… con su ficha (de dónde venía y cuándo). Se quita primero lo borrado y la ficha solo si eso ya no
+        /// está: lo que no se deja borrar sigue en la Papelera, a la vista. Lo demás (desktop.ini, que hace de esa carpeta la
+        /// Papelera) no se toca. Devuelve false si esa carpeta no es una que se deba vaciar.
+        /// </summary>
+        internal static bool EmptyBin(CleanFolder bin, CleanReport rep)
+        {
+            if (string.IsNullOrEmpty(bin.Path) || !Directory.Exists(bin.Path)) return false;
+            return bin.Do(() =>
+            {
+                using (SafeFile root = OpenRoot(bin))
+                {
+                    if (root == null) return false;
+                    DirectoryInfo dir = new DirectoryInfo(bin.Path);
+                    try
+                    {
+                        // El filtro de Windows también mira los nombres cortos (8.3): por eso se comprueba otra vez el de verdad.
+                        foreach (FileSystemInfo item in dir.GetFileSystemInfos("$R*"))
+                            if (item.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase)) DeleteItem(item, root, rep, 0);
+                        foreach (FileInfo card in dir.GetFiles("$I*"))
+                        {
+                            if (!card.Name.StartsWith("$I", StringComparison.OrdinalIgnoreCase)) continue;
+                            string pair = Path.Combine(bin.Path, "$R" + card.Name.Substring(2));
+                            if (!File.Exists(pair) && !Directory.Exists(pair)) DeleteFile(card.FullName, root, TimeSpan.Zero, rep);
+                        }
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                    return true;
+                }
+            });
+        }
+
+        /// <summary>
+        /// Borra un archivo, o una carpeta con todo lo que tiene. En un enlace no se entra: se borra el enlace y no aquello a lo
+        /// que lleva. Como en DeleteFile, solo se borra lo que está de verdad dentro de esa carpeta.
+        /// </summary>
+        private static void DeleteItem(FileSystemInfo item, SafeFile root, CleanReport rep, int depth)
+        {
+            bool folder, link;
             try
             {
-                if (!File.Exists(path)) return;
-                FileInfo f = new FileInfo(path);
-                long len = f.Length;
-                f.Attributes = FileAttributes.Normal;
-                f.Delete();
-                rep.Freed += len;
-                rep.Deleted++;
+                folder = (item.Attributes & FileAttributes.Directory) != 0;
+                link = (item.Attributes & FileAttributes.ReparsePoint) != 0;
+            }
+            catch
+            {
+                rep.Skipped++;
+                return;
+            }
+            if (!folder)
+            {
+                DeleteFile(item.FullName, root, TimeSpan.Zero, rep);
+                return;
+            }
+            try
+            {
+                if (!link && depth < 64)
+                    foreach (FileSystemInfo inner in new DirectoryInfo(item.FullName).GetFileSystemInfos()) DeleteItem(inner, root, rep, depth + 1);
+                using (SafeFile f = SafeFile.ForDeleting(item.FullName))
+                {
+                    // Windows no borra una carpeta que no esté vacía: si algo de dentro no se dejó borrar, se queda.
+                    if (f != null && (!f.IsFolder || !f.IsInside(root) || !f.Delete())) rep.Skipped++;
+                }
             }
             catch { rep.Skipped++; }
         }
 
         // ------------------------------------------------------------------ fabricas
-        private static CleanTarget Dirs(string id, string name, string desc, bool def, TimeSpan minAge, string pattern, params string[] dirs)
+        private static CleanFolder InLocal(string path) { return new CleanFolder(Path.Combine(Local, path), false); }
+
+        private static CleanFolder InWindows(string path) { return new CleanFolder(Path.Combine(Win, path), true); }
+
+        private static CleanFolder InProgramData(string path) { return new CleanFolder(Path.Combine(ProgData, path), true); }
+
+        private static CleanTarget Dirs(string id, string name, string desc, bool def, TimeSpan minAge, string pattern, params CleanFolder[] dirs)
         {
             CleanTarget t = new CleanTarget();
             t.Id = id;
@@ -208,13 +371,13 @@ namespace TweakLedger.Tweaks
             t.Measure = () =>
             {
                 long s = 0;
-                foreach (string d in dirs) s += DirSize(d, minAge, pattern);
+                foreach (CleanFolder d in dirs) s += DirSize(d, minAge, pattern);
                 return s;
             };
             t.Clean = () =>
             {
                 CleanReport rep = new CleanReport();
-                foreach (string d in dirs) CleanDir(d, minAge, pattern, rep);
+                foreach (CleanFolder d in dirs) CleanDir(d, minAge, pattern, rep);
                 return rep;
             };
             return t;
@@ -226,17 +389,18 @@ namespace TweakLedger.Tweaks
 
             L.Add(Dirs("temp-user", "Temporales del usuario (%TEMP%)",
                 "Archivos temporales de instaladores, navegadores y apps. Solo se borran los que tienen más de 24 h; los que estan en uso se omiten.",
-                true, TimeSpan.FromHours(24), null, SafeUserTemp()));
+                true, TimeSpan.FromHours(24), null, new CleanFolder(SafeUserTemp(), false)));
 
             L.Add(Dirs("temp-win", "Temporales de Windows",
-                "C:\\Windows\\Temp (archivos de más de 24 h).", true, TimeSpan.FromHours(24), null, Path.Combine(Win, "Temp")));
+                "C:\\Windows\\Temp (archivos de más de 24 h).", true, TimeSpan.FromHours(24), null, InWindows("Temp")));
 
             CleanTarget wu = new CleanTarget();
             wu.Id = "wu-cache";
             wu.Name = "Caché de descargas de Windows Update";
             wu.Description = "Instaladores de actualizaciones ya aplicadas (SoftwareDistribution\\Download). Se detiene y reanuda Windows Update. Se omite si Windows está instalando actualizaciones.";
             wu.DefaultChecked = true;
-            wu.Measure = () => DirSize(Path.Combine(Win, @"SoftwareDistribution\Download"), TimeSpan.Zero, null);
+            CleanFolder wuCache = InWindows(@"SoftwareDistribution\Download");
+            wu.Measure = () => DirSize(wuCache, TimeSpan.Zero, null);
             wu.Clean = () =>
             {
                 CleanReport rep = new CleanReport();
@@ -249,7 +413,7 @@ namespace TweakLedger.Tweaks
                 bool bitsRun = Services.IsRunning("BITS");
                 Services.Stop("wuauserv");
                 Services.Stop("BITS");
-                try { CleanDir(Path.Combine(Win, @"SoftwareDistribution\Download"), TimeSpan.Zero, null, rep); }
+                try { CleanDir(wuCache, TimeSpan.Zero, null, rep); }
                 finally
                 {
                     if (bitsRun) Services.Start("BITS");
@@ -259,7 +423,7 @@ namespace TweakLedger.Tweaks
             };
             L.Add(wu);
 
-            string doCache = Path.Combine(Win, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache");
+            CleanFolder doCache = InWindows(@"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache");
             CleanTarget dop = new CleanTarget();
             dop.Id = "do-cache";
             dop.Name = "Caché de Optimización de distribución";
@@ -280,21 +444,22 @@ namespace TweakLedger.Tweaks
 
             L.Add(Dirs("wer", "Informes de errores de Windows",
                 "Reportes de fallos ya enviados o en cola (WER).", true, TimeSpan.Zero, null,
-                Path.Combine(ProgData, @"Microsoft\Windows\WER\ReportArchive"),
-                Path.Combine(ProgData, @"Microsoft\Windows\WER\ReportQueue"),
-                Path.Combine(ProgData, @"Microsoft\Windows\WER\Temp"),
-                Path.Combine(Local, @"Microsoft\Windows\WER")));
+                InProgramData(@"Microsoft\Windows\WER\ReportArchive"),
+                InProgramData(@"Microsoft\Windows\WER\ReportQueue"),
+                InProgramData(@"Microsoft\Windows\WER\Temp"),
+                InLocal(@"Microsoft\Windows\WER")));
 
             CleanTarget dumps = new CleanTarget();
             dumps.Id = "dumps";
             dumps.Name = "Volcados de memoria (crash dumps)";
             dumps.Description = "Archivos .dmp de programas o del sistema que se cerraron con error. Solo sirven para depurar.";
             dumps.DefaultChecked = true;
-            string[] dumpDirs = { Path.Combine(Local, "CrashDumps"), Path.Combine(Win, "Minidump"), Path.Combine(Win, "LiveKernelReports") };
+            CleanFolder[] dumpDirs = { InLocal("CrashDumps"), InWindows("Minidump"), InWindows("LiveKernelReports") };
+            string fullDump = Path.Combine(Win, "MEMORY.DMP");
             dumps.Measure = () =>
             {
                 long s = DirSize(dumpDirs[0], TimeSpan.Zero, null) + DirSize(dumpDirs[1], TimeSpan.Zero, null) + DirSize(dumpDirs[2], TimeSpan.Zero, "*.dmp");
-                try { if (File.Exists(Path.Combine(Win, "MEMORY.DMP"))) s += new FileInfo(Path.Combine(Win, "MEMORY.DMP")).Length; } catch { }
+                try { if (File.Exists(fullDump)) s += new FileInfo(fullDump).Length; } catch { }
                 return s;
             };
             dumps.Clean = () =>
@@ -303,7 +468,7 @@ namespace TweakLedger.Tweaks
                 CleanDir(dumpDirs[0], TimeSpan.Zero, null, rep);
                 CleanDir(dumpDirs[1], TimeSpan.Zero, null, rep);
                 CleanDir(dumpDirs[2], TimeSpan.Zero, "*.dmp", rep);
-                DeleteFile(Path.Combine(Win, "MEMORY.DMP"), rep);
+                using (SafeFile windows = SafeFile.Look(Win)) if (windows != null) DeleteFile(fullDump, windows, TimeSpan.Zero, rep);
                 return rep;
             };
             L.Add(dumps);
@@ -311,29 +476,29 @@ namespace TweakLedger.Tweaks
             L.Add(Dirs("game-logs", "Logs y reportes de crash de Fortnite, Valorant, Epic y Riot",
                 "Registros de texto y carpetas de crash de los juegos y launchers (no toca configuraciones ni partidas). Se omiten archivos de la última hora.",
                 true, TimeSpan.FromHours(1), null,
-                Path.Combine(Local, @"FortniteGame\Saved\Logs"),
-                Path.Combine(Local, @"FortniteGame\Saved\Crashes"),
-                Path.Combine(Local, @"VALORANT\Saved\Logs"),
-                Path.Combine(Local, @"VALORANT\Saved\Crashes"),
-                Path.Combine(Local, @"EpicGamesLauncher\Saved\Logs"),
-                Path.Combine(Local, @"Riot Games\Riot Client\Logs")));
+                InLocal(@"FortniteGame\Saved\Logs"),
+                InLocal(@"FortniteGame\Saved\Crashes"),
+                InLocal(@"VALORANT\Saved\Logs"),
+                InLocal(@"VALORANT\Saved\Crashes"),
+                InLocal(@"EpicGamesLauncher\Saved\Logs"),
+                InLocal(@"Riot Games\Riot Client\Logs")));
 
             L.Add(Dirs("cbs-logs", "Logs antiguos de mantenimiento de Windows",
                 "C:\\Windows\\Logs\\CBS y DISM con más de 7 días.", true, TimeSpan.FromDays(7), null,
-                Path.Combine(Win, @"Logs\CBS"), Path.Combine(Win, @"Logs\DISM")));
+                InWindows(@"Logs\CBS"), InWindows(@"Logs\DISM")));
 
             L.Add(Dirs("thumbs", "Caché de miniaturas e iconos",
                 "Windows la regenera sola. Los archivos en uso por el Explorador se omiten.", false, TimeSpan.Zero, "thumbcache_*.db",
-                Path.Combine(Local, @"Microsoft\Windows\Explorer")));
+                InLocal(@"Microsoft\Windows\Explorer")));
 
             L.Add(Dirs("dx-shaders", "Caché de sombreadores DirectX (D3DSCache)",
                 "NO recomendado salvo tras actualizar drivers o si hay tirones raros: los juegos tendran que recompilar sombreadores (tirones las primeras partidas).",
-                false, TimeSpan.Zero, null, Path.Combine(Local, "D3DSCache")));
+                false, TimeSpan.Zero, null, InLocal("D3DSCache")));
 
             L.Add(Dirs("nv-shaders", "Caché de sombreadores NVIDIA (DXCache/GLCache)",
                 "NO recomendado salvo tras actualizar el driver NVIDIA o si Fortnite tiene tirones persistentes. Se reconstruye jugando (las primeras partidas tendran tirones).",
                 false, TimeSpan.Zero, null,
-                Path.Combine(Local, @"NVIDIA\DXCache"), Path.Combine(Local, @"NVIDIA\GLCache"), Path.Combine(Local, @"NVIDIA Corporation\NV_Cache")));
+                InLocal(@"NVIDIA\DXCache"), InLocal(@"NVIDIA\GLCache"), InLocal(@"NVIDIA Corporation\NV_Cache")));
 
             CleanTarget bin = new CleanTarget();
             bin.Id = "recycle";
@@ -349,10 +514,8 @@ namespace TweakLedger.Tweaks
             bin.Clean = () =>
             {
                 CleanReport rep = new CleanReport();
-                long before = bin.Measure();
-                int hr = Native.SHEmptyRecycleBin(IntPtr.Zero, null, Native.SHERB_NOCONFIRMATION | Native.SHERB_NOPROGRESSUI | Native.SHERB_NOSOUND);
-                if (hr == 0 || before == 0) rep.Freed = before;
-                else rep.Note = "SHEmptyRecycleBin devolvio 0x" + hr.ToString("X8");
+                foreach (string path in Bins()) EmptyAccountBin(path, rep);
+                Native.SHUpdateRecycleBinIcon();
                 return rep;
             };
             L.Add(bin);

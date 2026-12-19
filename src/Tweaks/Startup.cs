@@ -164,11 +164,15 @@ namespace TweakLedger.Tweaks
         };
 
         /// <summary>Servicios que NO son de Windows y arrancan automaticamente (o que TweakLedger paso a Manual).</summary>
-        public static List<ServiceItem> ThirdPartyServices()
+        public static List<ServiceItem> ThirdPartyServices() { return ThirdPartyServices(false); }
+
+        /// <param name="all">También los que no arrancan solos.</param>
+        internal static List<ServiceItem> ThirdPartyServices(bool all)
         {
             List<ServiceItem> l = new List<ServiceItem>();
             HashSet<string> touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (UndoEntry e in Backup.EntriesFor(UserServicesTweakId)) touched.Add(e.Name);
+            // Con todos no hace falta el diario, y puede que aún no haya: JournalGuard pregunta mientras lo está trayendo.
+            if (!all) foreach (UndoEntry e in Backup.EntriesFor(UserServicesTweakId)) touched.Add(e.Name);
             string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant();
             try
             {
@@ -182,7 +186,7 @@ namespace TweakLedger.Tweaks
                         if (pl.Length == 0 || pl.StartsWith(win) || pl.Contains("\\windows\\system32") || pl.Contains("\\windows\\syswow64")) continue;
                         if (pl.Contains("\\windows defender") || pl.Contains("\\microsoft\\windows defender")) continue;
                         int start = Services.GetStart(name);
-                        if (start != 2 && !touched.Contains(name)) continue;
+                        if (!all && start != 2 && !touched.Contains(name)) continue;
                         ServiceItem it = new ServiceItem();
                         it.Name = name;
                         it.Display = Convert.ToString(mo["DisplayName"], CultureInfo.InvariantCulture);

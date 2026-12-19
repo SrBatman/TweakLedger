@@ -380,7 +380,7 @@ namespace TweakLedger.UI
             // Abrir con Windows: es un ajuste del diario (se ve y se revierte también en Historial); su estado viene del análisis.
             TweakState st = App.StateOf(BoostAuto.TweakId);
             bool known = App.States.ContainsKey(BoostAuto.TweakId), unavailable = st == TweakState.NotAvailable;
-            string help = st == TweakState.Partial ? "Apunta a otra copia de TweakLedger: márcala de nuevo."
+            string help = st == TweakState.Partial ? "Su tarea no está como debe: márcala de nuevo."
                         : (unavailable ? "No disponible con esta cuenta de Windows." : "Sin ventana, junto al reloj.");
             string tip = unavailable ? autostartWhy : (auto ? null : "Marca primero «" + AutoLabel[0] + "».");
             int cx = stacked ? r.X : r.X + half, cy = stacked ? r.Y + rowH : r.Y;
@@ -693,7 +693,7 @@ namespace TweakLedger.UI
                 d.Action = "Cerrar apps y activar";
                 if (!App.Ask(d).Confirmed) return;
                 foreach (string n in closing) confirmed.Add(n);
-                App.Persist("boostConfirmed", string.Join("|", new List<string>(confirmed).ToArray()));
+                App.Persist(UserSettings.BoostConfirmedKey, string.Join("|", new List<string>(confirmed).ToArray()));
             }
             BoostResult res = null;
             working = true;
@@ -705,7 +705,7 @@ namespace TweakLedger.UI
         /// <summary>Apps cuyo cierre el usuario ya confirmó alguna vez.</summary>
         private HashSet<string> Confirmed()
         {
-            return new HashSet<string>(App.Recall("boostConfirmed", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(App.Recall(UserSettings.BoostConfirmedKey, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>

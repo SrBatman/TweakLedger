@@ -218,14 +218,14 @@ namespace TweakLedger.UI
                 case "regkey": return "Clave nueva";
                 case "service": return "Servicio";
                 case "task": return "Tarea";
-                case "logontask": return "Tarea";
+                case BoostAuto.TaskKind: return "Tarea";
+                case BoostAuto.CopyKind: return "Copia";
                 case "bcd": return "Arranque";
                 case "power": return "Energía";
                 case "file": return "Archivo";
                 case "nvdrs": return "NVIDIA";
                 case "display": return "Pantalla";
                 case "wmipower": return "Dispositivo";
-                case "netsh": return "Red";
                 case "netshcmd": return "Red";
                 case "hibernate": return "Hibernación";
                 default: return "Windows";

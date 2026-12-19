@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.IO;
 using System.Text;
 using TweakLedger.Core;
 
@@ -379,10 +379,10 @@ namespace TweakLedger.Tweaks
                     exe = cmd.Substring(0, sp + 4);
                     args = cmd.Substring(sp + 4).Trim();
                 }
-                if (exe.IndexOf("OfficeClickToRun.exe", StringComparison.OrdinalIgnoreCase) < 0) return "El desinstalador no es el oficial de Office.";
-                ProcessStartInfo psi = new ProcessStartInfo(exe, args);
-                psi.UseShellExecute = true;
-                Process.Start(psi);
+                // Por su ruta completa: con solo el nombre, Windows lo buscaría antes en la carpeta de TweakLedger que en la de Office.
+                if (!Path.IsPathRooted(exe) || !string.Equals(Path.GetFileName(exe), "OfficeClickToRun.exe", StringComparison.OrdinalIgnoreCase))
+                    return "El desinstalador no es el oficial de Office.";
+                Shell.Start(exe, args);
                 Logger.Info("Desinstalador oficial de Office iniciado: {0}", o.Product);
                 return null;
             }

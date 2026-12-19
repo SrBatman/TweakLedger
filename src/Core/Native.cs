@@ -139,10 +139,6 @@ namespace TweakLedger.Core
         internal static extern bool SystemParametersInfo(uint action, uint param, IntPtr pv, uint winIni);
 
         // ---------------- Papelera ----------------
-        internal const uint SHERB_NOCONFIRMATION = 0x1;
-        internal const uint SHERB_NOPROGRESSUI = 0x2;
-        internal const uint SHERB_NOSOUND = 0x4;
-
         [StructLayout(LayoutKind.Sequential)]
         internal struct SHQUERYRBINFO
         {
@@ -151,8 +147,9 @@ namespace TweakLedger.Core
             public long i64NumItems;
         }
 
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-        internal static extern int SHEmptyRecycleBin(IntPtr hwnd, string rootPath, uint flags);
+        /// <summary>Avisa al escritorio de que la Papelera ha cambiado, para que pinte su icono lleno o vacío.</summary>
+        [DllImport("shell32.dll")]
+        internal static extern void SHUpdateRecycleBinIcon();
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         internal static extern int SHQueryRecycleBin(string rootPath, ref SHQUERYRBINFO info);

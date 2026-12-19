@@ -97,7 +97,7 @@ namespace TweakLedger
                 myPid = me.Id;
                 mySession = me.SessionId;
             }
-            string myExe = Path.GetFileName(BoostAuto.CurrentExe());
+            string myExe = Path.GetFileName(OwnExe.Location);
             bool foundMe = false;
             foreach (KeyValuePair<string, int> p in procs)
                 if (p.Value == myPid && string.Equals(p.Key, myExe, StringComparison.OrdinalIgnoreCase)) foundMe = true;
@@ -137,6 +137,7 @@ namespace TweakLedger
             string odd = Path.Combine("C:" + Path.DirectorySeparatorChar, "Mis juegos & utilidades", "Tweak'Ledger.exe");
             string xml = BoostAuto.TaskXml(odd, sid);
             T.Check("Tarea de inicio: la ruta sobrevive al XML", BoostAuto.CommandOf(xml) == odd && BoostAuto.ArgumentsOf(xml) == BoostAuto.TrayArg, BoostAuto.CommandOf(xml));
+            T.Check("Tarea de inicio: se reconoce de qué cuenta es", BoostAuto.UserOf(xml) == sid && BoostAuto.UserOf("<Principals><UserId>otra</UserId></Principals>") == null && BoostAuto.UserOf(null) == null, null);
             string err, err2;
             T.Check("Tarea de inicio: el Programador de tareas acepta la definición (sin registrarla)", Tasks.ValidateXml(xml, out err), err);
             bool rejected = !Tasks.ValidateXml(xml.Replace("<LogonType>InteractiveToken</LogonType>", "<LogonType>NoExiste</LogonType>"), out err2);
@@ -144,7 +145,7 @@ namespace TweakLedger
             T.Check("Tarea de inicio: una tarea que no existe se lee como ausente", Tasks.Xml(@"\TweakLedger-autoprueba-no-existe") == null, null);
             // El registro real, con la definición real, pero en modo «solo comprobar» del Programador de tareas: no crea nada.
             string err3;
-            bool? reg = Tasks.CheckRegistration("TweakLedger-autoprueba-no-existe", BoostAuto.TaskXml(BoostAuto.CurrentExe(), sid), out err3);
+            bool? reg = Tasks.CheckRegistration("TweakLedger-autoprueba-no-existe", BoostAuto.TaskXml(InstalledCopy.Real.Exe, sid), out err3);
             if (reg == null) T.Info("Tarea de inicio: Windows no deja comprobar el registro sin permisos de administrador (" + err3 + ")");
             else T.Check("Tarea de inicio: el servicio acepta registrarla (solo comprobación, no se crea)", reg == true, err3);
             bool left = Tasks.Xml(@"\TweakLedger-autoprueba-no-existe") != null;
@@ -155,6 +156,7 @@ namespace TweakLedger
                 Tasks.Delete("TweakLedger-autoprueba-no-existe", out err4);
             }
             T.Check("Tarea de inicio: la comprobación no dejó ninguna tarea", !left, null);
+            T.Check("Tarea de inicio: de una que no existe no se dice que sea de TweakLedger", Tasks.RunsElevated(@"\TweakLedger-autoprueba-no-existe") == null, null);
 
             Tweak auto = BoostAuto.AutostartTweak();
             TweakState st = auto.SafeCheck();
