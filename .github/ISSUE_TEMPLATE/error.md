@@ -17,7 +17,7 @@ labels: error
 
 **Registro**
 <!--
-Pega las líneas del momento del fallo. El registro del día está en C:\ProgramData\TweakLedger\logs\
+Pega las líneas del momento del fallo. El registro del día está en C:\Program Files\TweakLedger\Datos\logs\
 También sirve el informe de: TweakLedger.exe --analyze informe.txt
 Revísalo antes de pegarlo: contiene nombres de tu hardware y de tus programas.
 -->

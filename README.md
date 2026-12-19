@@ -29,17 +29,19 @@ Optimizador de Windows para jugar, de código abierto. Analiza tu PC, aplica aju
 
 ## Descargar o compilar
 
-- **Descargar**: baja `TweakLedger.exe` de la sección Releases y ábrelo.
+- **Descargar**: baja `TweakLedger.exe` de la sección Releases, guárdalo en una carpeta solo para él y ábrelo desde ahí. Mejor que no sea Descargas: TweakLedger corre como administrador, y conviene que a su lado no haya archivos de otros programas.
 - **Compilar**: ejecuta `build.bat`. Usa el compilador de C# que trae Windows y genera `bin\TweakLedger.exe`.
 
 TweakLedger todavía no se publica con firma digital, así que Windows puede avisar antes de abrirlo o negarse a hacerlo. Qué significa y qué puedes hacer está en [Si Windows lo bloquea](#si-windows-lo-bloquea).
 
 ### Si vienes de FrameForge
 
-TweakLedger es el nombre nuevo de FrameForge, que se llamó así hasta la versión 3.3.1. La primera vez que lo abres copia tus datos de `C:\ProgramData\FrameForge` a su propia carpeta: lo que tenías aplicado aparece en **Historial** y se revierte desde aquí.
+TweakLedger es el nombre nuevo de FrameForge, que se llamó así hasta la versión 3.3.1. La primera vez que lo abres trae tus datos de `C:\ProgramData\FrameForge` a su propia carpeta: lo que tenías aplicado aparece en **Historial** y se revierte desde aquí.
 
 - Cierra antes FrameForge, también si está junto al reloj.
-- Desde entonces usa solo `TweakLedger.exe` y borra el ejecutable antiguo. Si tenías marcado que se abriera con Windows, vuelve a marcarlo en la página **Game Boost**: la tarea nueva sustituye a la anterior.
+- Desde entonces usa solo `TweakLedger.exe` y borra el ejecutable antiguo. Los datos se traen una sola vez: si aplicas algo más con FrameForge, se queda en su Historial y TweakLedger te avisa.
+- Si tenías marcado que se abriera con Windows, TweakLedger cambia esa tarea por la suya.
+- Solo se traen los cambios que TweakLedger sabe hacer. Si alguno no se trae, te dice cuántos, y el motivo queda en la página Registro.
 - La carpeta antigua se queda como estaba. Bórrala cuando compruebes que tu Historial está completo.
 
 ## Cómo usarlo
@@ -208,7 +210,7 @@ En la página **Game Boost**, marca **Activarlo solo al abrir un juego**:
 - Si lo desactivas a mano con el juego abierto, no insiste hasta que cierres el juego.
 - En automático solo cierra las apps cuyo cierre ya confirmaste alguna vez al activarlo a mano. El resto de lo que marcaste se aplica igual.
 - No abre diálogos ni le quita el foco al juego.
-- **Abrir TweakLedger al iniciar Windows** es opcional: crea una tarea de Windows que lo abre sin ventana, junto al reloj, medio minuto después de iniciar sesión. Queda anotada en Historial y se quita desde ahí o desmarcando la casilla.
+- **Abrir TweakLedger al iniciar Windows** es opcional: crea una tarea de Windows que lo abre sin ventana, junto al reloj, medio minuto después de iniciar sesión. Lo abre como administrador y sin preguntarte cada vez, así que márcalo solo si lo vas a usar. Lo que abre es una copia que TweakLedger guarda en `C:\Program Files\TweakLedger\Inicio`, donde solo un administrador puede cambiarla, y que pone al día cuando abres una versión más nueva. Queda anotada en Historial, y se quita con su copia desde ahí o desmarcando la casilla.
 
 ## Equipo: hardware desaprovechado, discos y temperaturas
 
@@ -336,11 +338,12 @@ Todo esto aparece en guías de "tweaks", pero la documentación de Microsoft, NV
 
 ## Respaldo y reversión
 
-- Antes de cada cambio se guarda el **valor original** en `C:\ProgramData\TweakLedger\backup.json`.
+- Antes de cada cambio se guarda el **valor original** en `C:\Program Files\TweakLedger\Datos\backup.json`.
+- En esa carpeta una cuenta normal no puede crear, cambiar ni mover nada, porque lo que guarda se devuelve a Windows con permisos de administrador. Si aun así TweakLedger ve que otras cuentas pueden escribir en ella, no se fía: la deja a un lado con otro nombre (`Datos-anterior-` y la fecha), empieza una nueva, trae los cambios que reconoce y te lo dice.
 - Se cubren registro, servicios, tareas programadas, BCD, plan de energía, ajustes del driver gráfico (también los perfiles de NVIDIA por juego), monitores, dispositivos USB, DNS, archivos, cada opción de los archivos de ajustes de los juegos y la casilla de compatibilidad de sus programas.
 - En **Historial** puedes revertir un cambio o todos. Las claves que creó TweakLedger se borran si quedan vacías.
 - Si algo no arranca, usa el punto de restauración "TweakLedger - antes de aplicar ajustes" (Configuración → Recuperación).
-- Registro detallado: `C:\ProgramData\TweakLedger\logs\`.
+- Registro detallado: `C:\Program Files\TweakLedger\Datos\logs\`.
 
 **No se puede deshacer desde TweakLedger**: la limpieza, quitar apps, restablecer la red, desinstalar Office y desinstalar un juego (eso lo hace el desinstalador del propio juego). Siempre piden confirmación.
 
@@ -349,10 +352,11 @@ Todo esto aparece en guías de "tweaks", pero la documentación de Microsoft, NV
 TweakLedger no se instala: es un solo archivo. Para dejar el equipo como estaba antes de usarlo:
 
 1. Si Game Boost está activo, desactívalo. Si usas el modo automático, desmarca **Activarlo solo al abrir un juego**.
-2. En **Historial**, pulsa **Revertir todo**. Devuelve cada ajuste a su valor original y quita la tarea de «Abrir TweakLedger al iniciar Windows», si la creaste. Lo que no se puede deshacer está en [Respaldo y reversión](#respaldo-y-reversión).
+2. En **Historial**, pulsa **Revertir todo**. Devuelve cada ajuste a su valor original y quita la tarea de «Abrir TweakLedger al iniciar Windows» con su copia, si la creaste. Lo que no se puede deshacer está en [Respaldo y reversión](#respaldo-y-reversión).
 3. Cierra TweakLedger. Si su icono sigue junto al reloj, haz clic derecho en él y elige «Salir de TweakLedger».
 4. Borra `TweakLedger.exe`.
-5. Borra la carpeta `C:\ProgramData\TweakLedger`, que guarda el respaldo, tus preferencias y el registro. Hazlo al final: sin el respaldo, ya no se puede revertir nada. Si antes usaste FrameForge, borra también `C:\ProgramData\FrameForge`.
+5. Borra la carpeta `C:\Program Files\TweakLedger`, que guarda el respaldo, tus preferencias, el registro y la copia que se abre con Windows, si la creaste. Sin el respaldo ya no se puede revertir nada: por eso va después de «Revertir todo». Windows te pedirá permiso de administrador.
+6. Si usaste una versión anterior, borra también la carpeta donde guardaba sus datos: `C:\ProgramData\TweakLedger` (la 3.4.0) o `C:\ProgramData\FrameForge` (hasta la 3.3.1).
 
 No deja nada más: ni servicios, ni claves propias en el registro, ni archivos en otras carpetas. Los puntos de restauración que creó siguen en Windows hasta que Windows los retire.
 
@@ -399,7 +403,8 @@ De lo que añadió la versión 3.3.1:
 
 De lo que añadió la versión 3.4:
 
-- **Cambio de nombre.** El traslado de los datos se prueba con carpetas y diarios inventados: copia cortada a medias, diario en uso, dañado o cambiado por los dos programas. Un ajuste de prueba anotado en la carpeta antigua se trasladó y se revirtió desde TweakLedger, con aquella carpeta ya retirada. Y sobre una copia de los datos reales de un equipo que usaba FrameForge 3.3.1, el diario llegó idéntico y sus ajustes se leyeron como aplicados. **No se ha probado** en un equipo con la tarea de inicio o las directivas QoS que creaba FrameForge.
+- **Cambio de nombre.** El traslado de los datos se prueba con carpetas y diarios inventados: copia cortada a medias, diario en uso, dañado o cambiado por los dos programas. Y sobre una copia de los datos reales de un equipo que usaba FrameForge 3.3.1, el diario llegó idéntico y sus ajustes se leyeron como aplicados. **No se ha probado** en un equipo con la tarea de inicio o las directivas QoS que creaba FrameForge.
+- **Protección de los datos y de los permisos.** La autoprueba intenta saltarse cada protección en carpetas propias: enlaces de varios tipos, permisos cambiados, diarios con órdenes ajenas, una carpeta que cambia mientras se limpia, una Papelera inventada, una copia del programa dañada y otra idéntica que no es la que está abierta. Aparte se probó con un programa que cambia subcarpetas por enlaces mientras se limpia, sin que se borrara nada de fuera, y con unas 94 000 entradas de diario alteradas campo a campo. Todo eso se ejecutó con los permisos normales de una cuenta. **Falta comprobar con permisos de administrador** la carpeta de datos en Archivos de programa, la tarea de inicio con su copia y la apertura de paneles y carpetas a través del escritorio. **No se ha probado** en un equipo con varias cuentas.
 
 Si tienes uno de esos equipos o de esos juegos, tu informe es la contribución más útil. Mira [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -407,6 +412,15 @@ Si tienes uno de esos equipos o de esos juegos, tu informe es la contribución m
 
 - **Lenguaje**: C# sobre .NET Framework 4.8, sin dependencias. El registro, los servicios, WMI, el Programador de tareas y las pantallas se usan con las API de Windows; los drivers gráficos, con las interfaces oficiales de cada fabricante (NVAPI de NVIDIA y ADLX de AMD). TweakLedger no incluye código ni archivos de NVIDIA ni de AMD: usa las librerías que instala el propio driver.
 - **Lecturas del equipo**: la salud de los discos sale del registro de salud NVMe o de los atributos SMART, pedidos a Windows sin acceso de lectura ni de escritura al disco; la temperatura de la gráfica, de los sensores que su driver publica a Windows; Resizable BAR, de los rangos de memoria que Windows asignó a la tarjeta; y el reparto de la memoria, de los nombres que la placa da a sus ranuras.
+- **Permisos**: TweakLedger necesita los de administrador para cambiar Windows, y procura que ningún otro programa ni otra cuenta se sirva de ellos.
+  - Sus datos y la copia que se abre con Windows están en `C:\Program Files\TweakLedger`, donde solo un administrador puede crear o cambiar algo.
+  - De un diario que estuvo en una carpeta donde escribían otros, como el de una versión anterior, solo acepta, cambio a cambio, lo que ese mismo ajuste pudo anotar.
+  - Los archivos de ajustes de los juegos y tus carpetas temporales los abre, los cambia y los limpia con los permisos normales de tu cuenta.
+  - La limpieza no sigue enlaces ni sale de la carpeta que limpia. La Papelera se vacía así, archivo por archivo, y no con la función de Windows.
+  - Los paneles de Windows, las carpetas y los desinstaladores de los juegos se abren sin permisos de administrador, a través del escritorio.
+  - Solo carga librerías y módulos de PowerShell de la carpeta de Windows, y los programas de Windows que usa reciben un entorno fijo en vez de las variables de tu cuenta.
+  - Mantiene abierto su propio archivo mientras corre, y solo se vuelve a abrir a sí mismo si Windows confirma que es el archivo del que arrancó.
+  - Lo que no puede evitar: un programa que ya tiene permisos de administrador, o uno que corre con tu cuenta y prepara el terreno antes de que abras TweakLedger. Por ejemplo, cambiando `TweakLedger.exe`, los archivos que tiene al lado o la configuración de .NET de tu cuenta. Guardarlo en una carpeta solo para él lo hace más difícil, pero no imposible.
 - **Línea de comandos**:
   - `TweakLedger.exe --analyze informe.txt`: diagnóstico, lectura del equipo y estado de cada ajuste. Solo lectura.
   - `TweakLedger.exe --measure 30 medicion.txt`: mide 30 segundos sin abrir la ventana y lista los procesos que presentaron fotogramas.
@@ -414,7 +428,7 @@ Si tienes uno de esos equipos o de esos juegos, tu informe es la contribución m
   - `TweakLedger.exe --gpu-report informe.txt`: gráficas, drivers y lo que cada driver admite. Solo lectura.
   - `TweakLedger.exe --games-report juegos.txt`: juegos detectados, sus archivos de ajustes, el estado de cada perfil, la imagen de su tarjeta y cómo se desinstalaría cada uno. Solo lectura.
   - `TweakLedger.exe --screenshots carpeta`: una captura de cada pantalla, sin aplicar nada.
-  - Con `--datos carpeta` al final, cualquiera de los anteriores usa esa carpeta en lugar de `C:\ProgramData` para el diario, los ajustes y el registro. Sirve para probar una compilación sin tocar los datos del equipo.
+  - Con `--datos carpeta` al final, cualquiera de los anteriores usa esa carpeta en lugar de `C:\Program Files\TweakLedger\Datos` para el diario, los ajustes y el registro. Sirve para probar una compilación sin tocar los datos del equipo.
   - `TweakLedger.exe --tray`: arranca sin ventana, junto al reloj. Es lo que usa la tarea de Game Boost automático.
 - **Código**: `src\Core` (acceso a Windows y diario), `src\Tweaks` (ajustes y detección), `src\UI` (interfaz).
 

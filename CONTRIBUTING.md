@@ -20,15 +20,15 @@ bin\TweakLedger.exe --gpu-report graficos.txt
 bin\TweakLedger.exe --games-report juegos.txt
 ```
 
-Si usas TweakLedger en ese mismo equipo, añade `--datos carpeta` a cualquiera de ellas: usará esa carpeta en lugar de `C:\ProgramData` y no tocará tu diario ni tus ajustes. La ventana no admite esa opción, a propósito: lo que aplicara no quedaría en el diario de verdad.
+Si usas TweakLedger en ese mismo equipo, añade `--datos carpeta` a cualquiera de ellas: usará esa carpeta en lugar de `C:\Program Files\TweakLedger\Datos` y no tocará tu diario ni tus ajustes. La ventana no admite esa opción, a propósito: lo que aplicara no quedaría en el diario de verdad.
 
-- `--selftest` debe terminar en `RESULTADO: TODO OK`. No cambia Windows: usa una clave del registro temporal, archivos en la carpeta temporal y entradas de prueba en el diario, y lo borra todo al acabar. Como escribe en el diario, no se ejecuta si hay una ventana de TweakLedger abierta (también oculta junto al reloj): ciérrala antes o usa `--datos`.
+- `--selftest` debe terminar en `RESULTADO: TODO OK`. No cambia Windows: usa una clave del registro temporal, archivos en la carpeta temporal y entradas de prueba en el diario, y lo borra todo al acabar. Como escribe en el diario, no se ejecuta si hay una ventana de TweakLedger abierta (también oculta junto al reloj): ciérrala antes o usa `--datos`. Pásala como administrador, que es como Windows lo abre: con los permisos normales se salta dos comprobaciones de la carpeta de datos.
 - `--analyze` escribe el diagnóstico del equipo, la lectura de la página Equipo y el estado de cada ajuste.
 - `--screenshots` guarda una captura de cada pantalla sin aplicar nada. Revisa que tu cambio se ve bien y que el registro no muestra avisos.
 - `--gpu-report` escribe las gráficas, sus drivers y lo que cada driver responde sobre los ajustes que TweakLedger maneja. No cambia nada.
 - `--games-report` escribe los juegos detectados, sus archivos de ajustes y el estado de cada perfil. No cambia nada.
 
-La autoprueba va por secciones: diario del registro, traslado de los datos de FrameForge, archivos INI, driver AMD simulado, medidor de FPS, juegos, Game Boost automático, Equipo y lecturas del sistema. Las reglas se prueban con datos inventados, para que pasen igual en cualquier equipo; las lecturas reales solo comprueban que responden y dejan líneas `INFO` con lo que encontraron.
+La autoprueba va por secciones: diario del registro, traslado de los datos de FrameForge, protección frente a otras cuentas y programas, archivos INI, driver AMD simulado, medidor de FPS, juegos, Game Boost automático, Equipo y lecturas del sistema. Las reglas se prueban con datos inventados, para que pasen igual en cualquier equipo; las lecturas reales solo comprueban que responden y dejan líneas `INFO` con lo que encontraron.
 
 ## Limitaciones del lenguaje
 
@@ -41,10 +41,10 @@ El compilador de Windows es de C# 5 sobre .NET Framework 4.8, así que no se pue
 
 | Carpeta | Contenido |
 |---|---|
-| `src\Core` | Registro, diario de respaldo, traslado de los datos de cuando el programa se llamaba FrameForge (`LegacyData.cs`), servicios, tareas, energía, pantallas, red, NVAPI (NVIDIA), ADLX (AMD), el lector de eventos de la medición y las lecturas de discos, sensores y firmware (`DeviceProbe.cs`). |
-| `src\Tweaks` | Catálogo de ajustes, detección de hardware, análisis, limpieza, arranque, apps, Game Boost y su modo automático (`BoostAuto.cs`), perfiles de juego (`GameDefs.cs`, `GameProfiles.cs`, `GameEngine.cs`, `GameConfig.cs`), reglas de la página Equipo (`Equipment.cs`, `BiosGuide.cs`), herramientas y preferencias. |
+| `src\Core` | Registro, diario de respaldo, carpeta de datos y traslado de los de cuando el programa se llamaba FrameForge (`LegacyData.cs`), permisos (`ProtectedFolder.cs`, `SafeFile.cs`, `UserRights.cs`, `Unelevated.cs`, `OwnExe.cs`, `InstalledCopy.cs`), servicios, tareas, energía, pantallas, red, NVAPI (NVIDIA), ADLX (AMD), el lector de eventos de la medición y las lecturas de discos, sensores y firmware (`DeviceProbe.cs`). |
+| `src\Tweaks` | Catálogo de ajustes, qué se acepta de un diario ajeno (`JournalGuard.cs`), detección de hardware, análisis, limpieza, arranque, apps, Game Boost y su modo automático (`BoostAuto.cs`), perfiles de juego (`GameDefs.cs`, `GameProfiles.cs`, `GameEngine.cs`, `GameConfig.cs`), reglas de la página Equipo (`Equipment.cs`, `BiosGuide.cs`), herramientas y preferencias. |
 | `src\UI` | Interfaz: controles propios dibujados por el programa y una clase por página. |
-| `src\Cli*.cs` | Modos de línea de comandos y la autoprueba. Las secciones largas tienen su archivo: `Cli.Games.cs`, `Cli.GameExtras.cs`, `Cli.Boost.cs`, `Cli.Equipment.cs` y `Cli.Legacy.cs`. |
+| `src\Cli*.cs` | Modos de línea de comandos y la autoprueba. Las secciones largas tienen su archivo: `Cli.Games.cs`, `Cli.GameExtras.cs`, `Cli.Boost.cs`, `Cli.Equipment.cs`, `Cli.Legacy.cs` y `Cli.Security.cs`. |
 | `src\AssemblyInfo.cs` | El nombre, la versión y la licencia que Windows muestra del ejecutable. Salen de `AppInfo` (`src\Core\Util.cs`). |
 | `docs\design` | Especificaciones de diseño de la interfaz. |
 
@@ -67,6 +67,19 @@ La lista de mitos que ya se descartaron está en el README, sección "Lo que Twe
 - El ajuste se declara en `src\Tweaks\Catalog.cs` con un identificador estable en minúsculas (`mi-ajuste`). No cambies un identificador ya publicado: el diario de los usuarios lo usa para revertir.
 - El título y la frase de beneficio que ve el usuario van en `src\UI\Meta.cs`.
 - Si es una preferencia de comodidad y no de rendimiento, va en `src\Tweaks\Preferences.cs`.
+
+## Reglas para trabajar con permisos de administrador
+
+TweakLedger corre como administrador en equipos donde hay otros programas y, a veces, otras cuentas. Nada de lo que ellos puedan escribir debe decidir qué hace con esos permisos:
+
+1. **Archivos y carpetas del usuario** (ajustes de juegos, temporales, la Papelera): con `UserRights.Read`, `Write` o `Run`, que trabajan con los permisos normales de su cuenta.
+2. **Carpetas donde escribe cualquiera**: con `SafeFile`, que abre el archivo, comprueba dónde está de verdad y lee o borra ese mismo. Mirar una ruta y usarla después no basta: entre medias puede pasar a ser un enlace a otro sitio.
+3. **Lo que TweakLedger guarda para usarlo después como administrador** va en su carpeta de datos, dentro de Archivos de programa, donde una cuenta normal no puede crear ni cambiar nada (`ProtectedFolder`). En ProgramData cualquiera puede dejar preparada una carpeta con el nombre que quiera: de ahí solo se lee, y pasando por el filtro del punto 8.
+4. **Los programas de Windows se abren con `Shell.Run` o `Shell.Start` y por su ruta completa** (`Shell.Sys`), nunca por su nombre ni con `Process.Start`: así reciben un entorno fijo en vez de las variables de la cuenta, que cualquier programa suyo puede cambiar.
+5. **Lo que no necesita permisos de administrador se abre sin ellos** (`Unelevated`): los paneles de Windows, las carpetas y todo lo que diga una parte del registro o una carpeta que el usuario puede cambiar, como el desinstalador de un juego.
+6. **Ninguna ruta que se use como administrador sale de una variable de entorno**, y los procesos auxiliares reciben lo que necesitan en su orden. Para volver a abrir el propio programa se usa `OwnExe.ToRun`, que solo da su ruta si el archivo está comprobado.
+7. **Con un objeto que viene de un proceso sin permisos de administrador**, como el Explorador, no se usan los envoltorios COM de .NET: solo llamadas directas a las funciones que hacen falta (ver `Unelevated`).
+8. **Un ajuste que escriba algo nuevo tiene que estar en `JournalGuard`.** Si TweakLedger tiene que traer un diario de una carpeta en la que podían escribir otros, solo acepta lo que ese filtro reconoce: ese ajuste, ese cambio, ese sitio y un dato que pudo estar allí. Con `RegTweak`, o rellenando `Tweak.Sets`, ya lo está; si escribe de otra forma, añádelo allí con su comprobación en `src\Cli.Security.cs`.
 
 ## Reglas para el perfil de un juego
 
@@ -96,7 +109,8 @@ TweakLedger se desarrolló en un equipo con Windows 10 y una gráfica NVIDIA. Lo
 - Los ajustes y preferencias exclusivos de Windows 11.
 - El comportamiento en portátiles y en procesadores Intel con núcleos P y E.
 - Los ajustes competitivos de Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege y Rust, y la escritura del perfil de NVIDIA por juego.
-- Game Boost automático con un juego real, la tarea que abre TweakLedger al iniciar Windows y los avisos junto al reloj.
+- Game Boost automático con un juego real, la tarea que abre TweakLedger al iniciar Windows, con su copia en Archivos de programa, y los avisos junto al reloj.
+- La protección de los datos en un equipo con varias cuentas.
 - En la página Equipo: los SSD SATA, las gráficas AMD e Intel, los portátiles, las placas que nombran sus ranuras de memoria de otra forma y las guías de BIOS de cada marca.
 
 Si tienes uno de esos equipos, la contribución más valiosa es abrir un "Informe de compatibilidad" con el resultado de `--gpu-report` y de `--selftest`, y lo que ocurre al aplicar y revertir cada ajuste. Quita del informe cualquier dato que no quieras publicar.
@@ -127,8 +141,8 @@ El enlace con el driver de AMD está en `src\Core\Adlx.cs`. Las posiciones de ca
 3. Sube una etiqueta con el número de la versión precedido de una `v`:
 
    ```bat
-   git tag v3.4.0
-   git push origin v3.4.0
+   git tag v3.4.1
+   git push origin v3.4.1
    ```
 
 La etiqueta pone en marcha `.github\workflows\release.yml`. Compila en un servidor de GitHub, comprueba que la etiqueta coincide con la versión que declara el ejecutable y crea la versión en Releases, con `TweakLedger.exe` y el texto de su entrada en `CHANGELOG.md`. El ejecutable de Releases sale siempre de ahí y no del equipo de nadie: así cualquiera puede comprobar de qué código salió. Mientras no haya firma, la nota de cada versión avisa de que el ejecutable va sin firmar.
