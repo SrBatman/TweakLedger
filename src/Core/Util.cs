@@ -16,7 +16,7 @@ namespace TweakLedger.Core
     public static class AppInfo
     {
         public const string Name = "TweakLedger";
-        public const string Version = "3.4.0";
+        public const string Version = "3.4.1";
         /// <summary>Nombre del programa hasta la versión 3.3.1. Solo sirve para reconocer lo que dejaron aquellas versiones.</summary>
         public const string LegacyName = "FrameForge";
 

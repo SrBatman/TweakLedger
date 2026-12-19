@@ -1,5 +1,22 @@
 # Historial de versiones
 
+## 3.4.1
+
+Versión de seguridad. Protege lo que TweakLedger hace con permisos de administrador frente a otras cuentas y otros programas del mismo equipo. Si compilaste la 3.4.0, cámbiala por esta.
+
+- **Tus datos, donde solo los cambia un administrador.** Lo que hay que devolver a Windows al revertir se guarda ahora en `C:\Program Files\TweakLedger\Datos`: ahí una cuenta normal no puede crear, cambiar ni mover nada. Si aun así TweakLedger encuentra esa carpeta abierta a otras cuentas, la deja a un lado con otro nombre, empieza una nueva, trae los cambios que reconoce y te lo dice.
+- **Si compilaste la 3.4.0**, sus datos estaban en `C:\ProgramData\TweakLedger`. El primer arranque trae de ahí lo que reconoce y te avisa. Esa carpeta no se modifica: puedes borrarla cuando veas que tu Historial está completo.
+- **De un Historial anterior solo se trae lo que TweakLedger pudo anotar**, también del de FrameForge: cada cambio ha de ser de un ajuste que lo hace, en ese sitio y con un dato que ese ajuste pudo encontrar allí. Si alguno no se trae, dice cuántos y por qué. Los datos de FrameForge se traen una sola vez: lo que apliques después con él se queda en su Historial, y TweakLedger avisa.
+- **Abrir TweakLedger al iniciar Windows** usa una copia guardada en `C:\Program Files\TweakLedger\Inicio`, en vez del archivo que descargaste. Se pone al día al abrir una versión más nueva y se borra al desmarcar la casilla. Si la tarea la creó una versión anterior, se cambia sola, aunque no se haya podido traer su Historial.
+- **Limpieza**: tus carpetas temporales se limpian con los permisos normales de tu cuenta, y la limpieza no sigue enlaces ni sale de la carpeta que limpia. Lo que en ellas solo puede abrir un administrador ya no se borra. La Papelera se vacía con las mismas comprobaciones, archivo por archivo.
+- **Los paneles de Windows y las carpetas se abren sin permisos de administrador**, igual que si los abrieras desde el escritorio.
+- **Los programas de Windows que usa TweakLedger** (PowerShell, netsh, DISM y otros) ya no reciben las variables de entorno de tu cuenta, sino unas fijas, y trabajan con una carpeta temporal que está dentro de la de datos.
+- Los archivos de ajustes de los juegos se leen y se cambian con los permisos normales de tu cuenta.
+- TweakLedger solo carga librerías y módulos de PowerShell de la carpeta de Windows. Su archivo no se puede cambiar ni renombrar mientras está abierto, y solo se vuelve a abrir a sí mismo si Windows confirma que es el archivo del que arrancó.
+- Si ya hay otra versión de TweakLedger abierta, quizá junto al reloj, lo dice y pide cerrarla en vez de mostrar la otra ventana.
+- El README explica con qué permisos trabaja, qué no puede evitar y qué hay que borrar para quitarlo del equipo.
+- La autoprueba suma 145 comprobaciones: intenta saltarse cada protección en carpetas propias.
+
 ## 3.4.0
 
 - **El programa pasa a llamarse TweakLedger.** Hasta la versión 3.3.1 se llamaba FrameForge, un nombre que ya usaban otros programas. No cambia ningún ajuste ni lo que hace. En este historial, las versiones anteriores aparecen ya con el nombre nuevo.
