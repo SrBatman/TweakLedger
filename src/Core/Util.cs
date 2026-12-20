@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -160,7 +161,8 @@ namespace TweakLedger.Core
         /// Entorno de un programa abierto por TweakLedger. No hereda el suyo: las variables de una cuenta las cambia cualquier programa
         /// de esa cuenta sin pedir permiso, y de ellas depende lo que un programa busca y ejecuta (PATH, TEMP, los módulos de
         /// PowerShell, las de .NET, las capas de compatibilidad...). Aquí están solo las que un programa de Windows necesita, y cada
-        /// valor sale de lo que dice Windows, ninguno de una variable.
+        /// valor sale de lo que dice Windows, ninguno de una variable. Las carpetas del perfil siguen siendo las de la cuenta, porque
+        /// no hay otras: lo que un programa guarde en ellas queda donde escriben los demás programas de esa cuenta.
         /// </summary>
         internal static void SetEnvironment(ProcessStartInfo psi)
         {
@@ -186,7 +188,7 @@ namespace TweakLedger.Core
             e["USERNAME"] = Environment.UserName;
             try { e["USERDOMAIN"] = Environment.UserDomainName; }
             catch (InvalidOperationException) { }
-            e["TEMP"] = e["TMP"] = ChildTemp(windows, admin);
+            e["TEMP"] = e["TMP"] = ChildTemp(admin);
             Folder(e, Environment.SpecialFolder.ProgramFiles, "ProgramFiles", "ProgramW6432");
             Folder(e, Environment.SpecialFolder.ProgramFilesX86, "ProgramFiles(x86)");
             Folder(e, Environment.SpecialFolder.CommonProgramFiles, "CommonProgramFiles", "CommonProgramW6432");
@@ -211,14 +213,29 @@ namespace TweakLedger.Core
 
         /// <summary>
         /// La carpeta temporal de esos programas. Con permisos de administrador no puede ser la de la cuenta: DISM, por ejemplo, copia
-        /// en ella el programa que ejecuta a continuación, y ahí se lo cambiaría cualquier programa del usuario. Es una de la carpeta
-        /// de datos en la que solo entran los administradores; si todavía no hay carpeta de datos, la temporal de Windows.
+        /// en ella el programa que ejecuta a continuación, y ahí se lo cambiaría cualquier programa del usuario. Tampoco la de
+        /// Windows, donde crea archivos cualquier cuenta. Es una de la carpeta de datos, en la que solo entran los administradores.
         /// </summary>
-        private static string ChildTemp(string windows, bool admin)
+        private static string ChildTemp(bool admin)
         {
-            if (AppInfo.DataReady && (admin || AppInfo.CustomData))
-            {
-                string dir = Path.Combine(AppInfo.DataDir, TempName);
+            bool own = AppInfo.DataReady && (admin || AppInfo.CustomData);
+            // Sin permisos de administrador, el programa que se abre tampoco los tiene: usa la temporal de la cuenta, como cualquier otro.
+            if (!own && !admin) return Path.GetTempPath();
+            return OwnTemp(own ? Path.Combine(AppInfo.DataDir, TempName) : null, admin && !AppInfo.CustomData);
+        }
+
+        /// <summary>
+        /// Prepara esa carpeta temporal. Si no se puede (o no hay todavía carpeta de datos: dir es null) lanza la excepción y el
+        /// programa no se abre: no hay otra carpeta que sirva.
+        /// </summary>
+        /// <param name="adminsOnly">
+        /// Lo que esos programas dejan mientras trabajan tampoco es para que lo lean las demás cuentas. Con --datos la carpeta es de
+        /// quien hace la prueba y se queda como las demás.
+        /// </param>
+        internal static string OwnTemp(string dir, bool adminsOnly)
+        {
+            string why = "la carpeta de datos no está lista";
+            if (dir != null)
                 try
                 {
                     // Con los permisos del programa, se llame desde donde se llame: el usuario no puede escribir en la carpeta de datos.
@@ -226,11 +243,9 @@ namespace TweakLedger.Core
                     {
                         if (!Directory.Exists(dir))
                         {
-                            // Lo que esos programas dejan mientras trabajan tampoco es para que lo lean las demás cuentas. Con --datos
-                            // la carpeta es de quien hace la prueba y se queda como las demás.
                             DirectorySecurity only = new DirectorySecurity();
                             only.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
-                            if (admin && !AppInfo.CustomData) Directory.CreateDirectory(dir, only);
+                            if (adminsOnly) Directory.CreateDirectory(dir, only);
                             else Directory.CreateDirectory(dir);
                         }
                         lock (TempSync)
@@ -241,20 +256,24 @@ namespace TweakLedger.Core
                     });
                     return dir;
                 }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-            return admin ? Path.Combine(windows, "Temp") : Path.GetTempPath();
+                catch (IOException ex) { why = ex.Message; }
+                catch (UnauthorizedAccessException ex) { why = ex.Message; }
+            throw new IOException("No se pudo preparar la carpeta temporal de los programas que abre TweakLedger (" + why + "). No se abren con la de " +
+                                  "Windows ni con la de la cuenta: ahí otros podrían cambiarles los archivos.");
         }
 
         /// <summary>
         /// Quita lo que dejó en la carpeta temporal un programa que hubo que cortar. Solo lo que lleva más de un día: lo demás puede
-        /// ser de otro TweakLedger abierto a la vez.
+        /// ser de otro TweakLedger abierto a la vez. Si no se puede, se queda: no es motivo para no abrir un programa.
         /// </summary>
         private static void Sweep(string dir)
         {
             DateTime old = DateTime.UtcNow.AddDays(-1);
-            foreach (string entry in Directory.GetFileSystemEntries(dir))
+            string[] entries;
+            try { entries = Directory.GetFileSystemEntries(dir); }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+            foreach (string entry in entries)
             {
                 try
                 {
@@ -371,6 +390,52 @@ namespace TweakLedger.Core
     public static class Elevation
     {
         private static int state;       // 0 = sin mirar, 1 = no, 2 = sí
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int NetLocalGroupGetMembers(string server, string group, int level, out IntPtr buffer, int preferredLength, out int read,
+                                                          out int total, IntPtr resume);
+
+        [DllImport("netapi32.dll")]
+        private static extern int NetApiBufferFree(IntPtr buffer);
+
+        /// <summary>
+        /// ¿Es de administrador esa cuenta (su identificador de seguridad)? Lo es la del propio programa cuando corre con esos
+        /// permisos, y cualquiera que esté en el grupo de administradores de este equipo. No se miran los grupos de un dominio que
+        /// haya dentro de ese grupo: ante la duda, no lo es.
+        /// </summary>
+        public static bool IsAdministrator(string accountSid)
+        {
+            if (string.IsNullOrEmpty(accountSid)) return false;
+            SecurityIdentifier account;
+            try { account = new SecurityIdentifier(accountSid); }
+            catch (ArgumentException) { return false; }         // no es un identificador
+            if (IsAdmin())
+                using (WindowsIdentity me = WindowsIdentity.GetCurrent())
+                    if (account.Equals(me.User)) return true;
+            return LocalAdministrators().Contains(account);
+        }
+
+        /// <summary>Quienes están en el grupo de administradores de este equipo. Vacío si Windows no lo dice.</summary>
+        internal static List<SecurityIdentifier> LocalAdministrators()
+        {
+            List<SecurityIdentifier> all = new List<SecurityIdentifier>();
+            // El grupo se llama distinto en cada idioma: su nombre sale de su identificador, que es el mismo en todos.
+            string group;
+            try { group = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Translate(typeof(NTAccount)).Value; }
+            catch (SystemException) { return all; }             // Windows no sabe decir cómo se llama
+            IntPtr buffer = IntPtr.Zero;
+            try
+            {
+                int read, total;
+                if (NetLocalGroupGetMembers(null, group.Substring(group.LastIndexOf('\\') + 1), 0, out buffer, -1, out read, out total, IntPtr.Zero) != 0) return all;
+                for (int i = 0; i < read; i++) all.Add(new SecurityIdentifier(Marshal.ReadIntPtr(buffer, i * IntPtr.Size)));
+            }
+            finally
+            {
+                if (buffer != IntPtr.Zero) NetApiBufferFree(buffer);
+            }
+            return all;
+        }
 
         /// <summary>
         /// ¿Corre TweakLedger con permisos de administrador? Es cosa del programa entero y no cambia: se mira una vez, y no cuenta lo

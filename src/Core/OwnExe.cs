@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -115,6 +117,11 @@ namespace TweakLedger.Core
             Environment.SetEnvironmentVariable("SystemDrive", windows.Substring(0, 2));
             Environment.SetEnvironmentVariable("SystemRoot", windows);
             Environment.SetEnvironmentVariable("windir", windows);
+            // Quien abre el programa puede pasarle dos variables con el mismo nombre salvo por las mayúsculas (lo hacen algunas
+            // consolas), y .NET falla entonces al preparar el entorno de cualquier programa que se abra después. Se deja una de cada.
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
+                if (!seen.Add((string)variable.Key)) Environment.SetEnvironmentVariable((string)variable.Key, null);
         }
 
         /// <summary>Dónde está, para mostrarlo o compararlo. Para volver a abrirlo, ToRun.</summary>

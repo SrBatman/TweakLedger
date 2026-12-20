@@ -419,15 +419,26 @@ namespace TweakLedger.Tweaks
         }
 
         /// <summary>
-        /// Nombre de la tarea de inicio que hizo TweakLedger, con el de hoy o con el de cuando se llamaba FrameForge; null si no hay.
-        /// La suya es la que se abre con permisos de administrador. Una cuenta de administrador que no ha pedido permisos no
-        /// puede registrar una tarea así, y la de una cuenta normal se abre sin ellos ponga lo que ponga: otra tarea con el mismo
-        /// nombre no es de TweakLedger, y lo que diga no se sigue.
+        /// ¿Es de TweakLedger una tarea? La suya es la que se abre de verdad con permisos de administrador: pide el nivel más alto
+        /// de permisos de su cuenta y esa cuenta es de administrador. Una así solo la registra quien ya tiene esos permisos: a una
+        /// cuenta de administrador que no los ha pedido, Windows no se lo permite; y una cuenta normal puede pedir «el nivel más
+        /// alto» para sí misma, pero el suyo son los permisos de siempre. Otra tarea con el mismo nombre no es de TweakLedger, y lo
+        /// que diga no se sigue.
         /// </summary>
+        /// <param name="asksHighest">Lo que dice Tasks.AsksHighest de esa tarea.</param>
+        internal static bool IsOwn(bool? asksHighest, string taskXml)
+        {
+            return asksHighest == true && Elevation.IsAdministrator(UserOf(taskXml));
+        }
+
+        /// <summary>Nombre de la tarea de inicio que hizo TweakLedger, con el de hoy o con el de cuando se llamaba FrameForge; null si no hay.</summary>
         private static string OwnTask()
         {
             foreach (string name in new[] { TaskName, LegacyTaskName })
-                if (Tasks.RunsElevated(@"\" + name) == true) return name;
+            {
+                bool? highest = Tasks.AsksHighest(@"\" + name);
+                if (highest == true && IsOwn(highest, Tasks.Xml(@"\" + name))) return name;
+            }
             return null;
         }
 
@@ -472,7 +483,7 @@ namespace TweakLedger.Tweaks
         {
             if (userSid == null) using (WindowsIdentity me = WindowsIdentity.GetCurrent()) userSid = me.User.Value;
             InstalledCopy copy = InstalledCopy.Real;
-            bool hadTask = Tasks.RunsElevated(@"\" + TaskName) == true, hadCopy = File.Exists(copy.Exe), hadEntries = Backup.HasEntries(TweakId);
+            bool hadTask = OwnTask() == TaskName, hadCopy = File.Exists(copy.Exe), hadEntries = Backup.HasEntries(TweakId);
             // Se anota antes de hacerlo. La copia va primero porque se revierte en orden inverso: antes la tarea y después lo que abre.
             if (!hadCopy) ctx.Record(CopyKind, null, copy.Exe, false, null, null);
             ctx.Record(TaskKind, null, TaskName, false, null, null);
@@ -483,16 +494,22 @@ namespace TweakLedger.Tweaks
             }
             catch (IOException ex) { err = ex.Message; }
             catch (UnauthorizedAccessException ex) { err = ex.Message; }
-            // Una tarea con este nombre que no hizo TweakLedger (ver OwnTask) se quita antes: registrada encima seguiría siendo de quien la creó.
-            if (err == null && !hadTask) Tasks.Delete(TaskName, out err);
-            if (err == null && Tasks.Register(TaskName, TaskXml(copy.Exe, userSid), out err))
+            // Lo que haya con ese nombre se quita y la tarea se crea de nuevo, también cuando es la de TweakLedger: así la que queda la
+            // ha registrado entera este programa y no conserva nada de la anterior, tampoco los permisos sobre ella de quien la creó.
+            // Si otro programa pone una entre medias, el registro falla en vez de quedarse con la suya.
+            bool removed = err == null && Tasks.Delete(TaskName, out err);
+            if (removed && Tasks.Create(TaskName, TaskXml(copy.Exe, userSid), out err))
             {
                 ctx.Log("Tarea '{0}' {1}: abre {2} {3} al iniciar sesión", TaskName, hadTask ? "actualizada" : "creada", copy.Exe, TrayArg);
                 if (!Tasks.Delete(LegacyTaskName, out err)) ctx.Warn("No se pudo quitar la tarea anterior '{0}': {1}", LegacyTaskName, err);
                 return;
             }
             ctx.Warn("No se pudo crear la tarea de inicio: {0}", err);
-            if (hadTask) return;
+            if (hadTask)
+            {
+                if (removed) ctx.Warn("La que había ya se había quitado para crearla de nuevo: TweakLedger no se abrirá con Windows hasta activarlo otra vez en Game Boost");
+                return;
+            }
             // No llegó a ponerse: no queda nada que deshacer.
             if (!hadEntries) Backup.Forget(TweakId);
             if (hadCopy) return;

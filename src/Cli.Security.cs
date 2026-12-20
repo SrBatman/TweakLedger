@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 using TweakLedger.Core;
 using TweakLedger.Tweaks;
 
@@ -63,6 +64,42 @@ namespace TweakLedger
             return path;
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CreateDirectoryW(string path, IntPtr security);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetFileTime(SafeFileHandle file, ref long created, IntPtr accessed, ref long written);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetFileAttributesW(string path);
+
+        /// <summary>
+        /// Con este prefijo Windows toma la ruta tal cual: sin el límite de 260 caracteres y sin quitarle el punto o el espacio
+        /// del final. Así se crean en la prueba los archivos que .NET no sabe crear ni borrar.
+        /// </summary>
+        private const string Raw = @"\\?\";
+
+        private static void RawFolder(string path)
+        {
+            if (!CreateDirectoryW(Raw + path, IntPtr.Zero)) throw new IOException("No se pudo crear " + path + " (error " + Marshal.GetLastWin32Error() + ")");
+        }
+
+        /// <summary>Un archivo vacío; con old, de hace un mes.</summary>
+        private static void RawFile(string path, bool old)
+        {
+            using (SafeFileHandle h = CreateFileW(Raw + path, 0x40000000 /* escribir */, 0, IntPtr.Zero, 1 /* nuevo */, 0x80, IntPtr.Zero))
+            {
+                long then = DateTime.UtcNow.AddDays(-30).ToFileTimeUtc();
+                if (h.IsInvalid || (old && !SetFileTime(h, ref then, IntPtr.Zero, ref then)))
+                    throw new IOException("No se pudo crear " + path + " (error " + Marshal.GetLastWin32Error() + ")");
+            }
+        }
+
+        private static bool RawExists(string path) { return GetFileAttributesW(Raw + path) != 0xFFFFFFFF; }
+
         private static bool Fails(Action a, out string why)
         {
             why = null;
@@ -97,7 +134,9 @@ namespace TweakLedger
                 TestJournalGuard(T);
                 TestSafeFile(T, root);
                 TestCleaner(T, root);
+                TestCleanerOddNames(T, root);
                 TestUserRights(T, root);
+                TestChildTemp(T, root);
                 TestInstalledCopy(T, root, rules);
                 TestUnelevated(T, root);
             }
@@ -164,6 +203,11 @@ namespace TweakLedger
                 T.Check("Una variable de entorno cambiada no engaña sobre dónde está Windows", Environment.SystemDirectory.StartsWith(now + "\\", StringComparison.OrdinalIgnoreCase), now);
             }
             finally { Environment.SetEnvironmentVariable(drive, was); }
+            // Quien abre el programa puede pasarle la misma variable dos veces, con otras mayúsculas: al arrancar se deja una.
+            HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool repeated = false;
+            foreach (System.Collections.DictionaryEntry variable in Environment.GetEnvironmentVariables()) repeated |= !names.Add((string)variable.Key);
+            T.Check("Ninguna variable de entorno queda repetida con otras mayúsculas (con una así no se abriría ningún programa)", !repeated, names.Count + " variables");
         }
 
         private static void TestProtectedFolder(TestLog T, string root, ProtectedFolder rules)
@@ -430,6 +474,15 @@ namespace TweakLedger
             T.Check("Leer de una carpeta ajena: a través de un enlace no", Fails(() => SafeFile.Read(dir, @"files\otro.json", 100), out why), why);
             Junction(Path.Combine(root, "leer enlace"), Path.GetDirectoryName(secret));
             T.Check("Leer de una carpeta ajena: si ella misma es un enlace no", Fails(() => SafeFile.Read(Path.Combine(root, "leer enlace"), "otro.json", 100), out why), why);
+            using (SafeFile held = SafeFile.Hold(dir))
+            {
+                bool refused = true;
+                foreach (string name in new[] { "", ".", "..", @"..\secreto", @"files\otro.json", "files/otro.json", "normal.json::$DATA" })
+                    refused &= Fails(() => { using (held.ChildLook(name)) { } }, out why);
+                T.Check("Abrir desde una carpeta abierta: solo por su nombre, nunca por un camino", refused, why);
+                using (SafeFile there = held.ChildLook("NORMAL.json"), missing = held.ChildLook("no está.json"))
+                    T.Check("Abrir desde una carpeta abierta: lo que hay en ella sí, y lo que no está se sabe", there != null && !there.IsFolder && there.IsInside(held) && missing == null, null);
+            }
         }
 
         private static void TestCleaner(TestLog T, string root)
@@ -450,15 +503,18 @@ namespace TweakLedger
             T.Check("Limpieza: no sigue un enlace que salga de la carpeta", File.Exists(important), null);
             T.Check("Limpieza: un archivo con otro nombre en otro sitio sigue allí, como estaba", File.Exists(twin) && (File.GetAttributes(twin) & FileAttributes.ReadOnly) != 0 && rep.Freed == 10, Fmt.Bytes(rep.Freed));
 
-            // Lo que pasaría si otro programa cambiara una subcarpeta por un enlace justo después de mirarla.
+            // Lo que pasaría si otro programa cambiara una subcarpeta por un enlace justo después de mirarla: al abrirla se ve que ya
+            // es un enlace y no se entra. Y aunque se entrara: desde un enlace abierto no se llega a lo que hay al otro lado.
             rep = new CleanReport();
             using (SafeFile held = SafeFile.Hold(dir))
+            using (SafeFile swapped = held.ChildFolder("enlace"))
             {
-                Cleaner.DeleteFile(Path.Combine(dir, "enlace", "importante.txt"), held, TimeSpan.FromHours(24), rep);
+                T.Check("Limpieza: una subcarpeta cambiada por un enlace se reconoce al abrirla", swapped != null && swapped.IsFolder && swapped.IsLink, null);
+                Cleaner.DeleteFile(swapped, "importante.txt", held, TimeSpan.FromHours(24), rep);
                 string why;
                 T.Check("Limpieza: mientras trabaja nadie puede cambiar la carpeta por otra", Fails(() => Directory.Move(dir, dir + "2"), out why), why);
             }
-            T.Check("Limpieza: no borra nada de fuera aunque cambien una subcarpeta a mitad", File.Exists(important) && rep.Deleted == 0 && rep.Skipped == 1, null);
+            T.Check("Limpieza: no borra nada de fuera aunque cambien una subcarpeta a mitad", File.Exists(important) && rep.Deleted == 0, rep.Skipped + " omitidos");
 
             // Una carpeta de Windows se limpia como administrador: solo si está en su sitio.
             string fake = Path.Combine(root, "sistema");
@@ -481,6 +537,12 @@ namespace TweakLedger
             WriteText(Path.Combine(bin, "$ICCCCCC.txt"), "ficha sin pareja");
             WriteText(Path.Combine(bin, "$IDDDDDD"), "ficha");
             Junction(Path.Combine(bin, "$RDDDDDD"), outside);
+            // Una carpeta borrada llega a la Papelera con todo lo que tenía: también rutas muy largas y nombres acabados en punto.
+            WriteText(Path.Combine(bin, "$IFFFFFF"), "ficha");
+            string inner = NewFolder(bin, "$RFFFFFF");
+            for (int i = 0; i < 3; i++) RawFolder(inner += "\\" + new string((char)('a' + i), 100));
+            RawFile(inner + "\\largo.txt", false);
+            RawFile(inner + "\\punto.", false);
             WriteText(Path.Combine(bin, "$IEEEEEE.txt"), "ficha");
             string busy = Path.Combine(bin, "$REEEEEE.txt");
             WriteText(busy, "en uso");
@@ -493,7 +555,7 @@ namespace TweakLedger
             left.Sort(StringComparer.Ordinal);
             string names = string.Join(" ", left.ToArray());
             T.Check("Papelera: se vacía, sin tocar lo que no es de ella y dejando con su ficha lo que no se deja borrar",
-                names == "$IEEEEEE.txt $REEEEEE.txt desktop.ini" && rep.Skipped == 1 && rep.Deleted == 6, names + " | " + rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
+                names == "$IEEEEEE.txt $REEEEEE.txt desktop.ini" && rep.Skipped == 1 && rep.Deleted == 9, names + " | " + rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
             T.Check("Papelera: de un enlace se borra el enlace, no aquello a lo que lleva", File.Exists(important) && File.Exists(twin), null);
             rep = new CleanReport();
             T.Check("Papelera: en su sitio, lo que quedaba se quita en la segunda pasada",
@@ -502,6 +564,44 @@ namespace TweakLedger
             try { Marshal.Prelink(typeof(Native).GetMethod("SHUpdateRecycleBinIcon", BindingFlags.Static | BindingFlags.NonPublic)); }
             catch (Exception ex) { missing = ex.Message; }
             T.Check("Papelera: Windows tiene la función que avisa al escritorio de que ha cambiado", missing == null, missing);
+        }
+
+        /// <summary>
+        /// Lo que .NET y el Explorador no saben abrir, pero existe: rutas de más de 260 caracteres y nombres acabados en punto o en
+        /// espacio. Si la limpieza no llegara a ellos, bastaría crear uno así para que algo no se borrase nunca.
+        /// </summary>
+        private static void TestCleanerOddNames(TestLog T, string root)
+        {
+            string dir = NewFolder(root, "limpiar", "raros"), deep = dir;
+            for (int i = 0; i < 3; i++) RawFolder(deep += "\\" + new string((char)('a' + i), 100));
+            RawFile(deep + "\\viejo.tmp", true);
+            RawFile(deep + "\\reciente.tmp", false);
+            RawFile(dir + "\\punto.", true);
+            RawFile(dir + "\\punto", false);
+            RawFile(dir + "\\espacio ", true);
+            RawFolder(dir + "\\carpeta.");
+            RawFile(dir + "\\carpeta.\\viejo.tmp", true);
+            const int many = 300;       // con nombres así de largos no caben en una sola lectura de la carpeta
+            string first = null;
+            for (int i = 0; i < many; i++)
+            {
+                string name = deep + "\\" + i.ToString("000", CultureInfo.InvariantCulture) + new string('n', 200);
+                RawFile(name, false);
+                first = first ?? name;
+            }
+
+            int listed;
+            using (SafeFile all = SafeFile.Folder(Raw + deep)) listed = all.Children().Count;
+            T.Check("Limpieza: una carpeta con cientos de archivos se lee entera", listed == many + 2, listed + " de " + (many + 2));
+            CleanFolder folder = new CleanFolder(dir, false);
+            CleanReport rep = Cleaner.CleanDir(folder, TimeSpan.FromHours(24), null, null);
+            T.Check("Limpieza: llega a las rutas de más de 260 caracteres y a los nombres acabados en punto o en espacio",
+                rep.Deleted == 4 && rep.Skipped == 0 && !RawExists(deep + "\\viejo.tmp") && !RawExists(dir + "\\punto.") && !RawExists(dir + "\\espacio ") && !RawExists(dir + "\\carpeta.\\viejo.tmp"),
+                rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
+            T.Check("Limpieza: ahí también deja lo reciente, y no toma «punto» por «punto.»", RawExists(deep + "\\reciente.tmp") && RawExists(dir + "\\punto") && RawExists(first), null);
+            rep = Cleaner.CleanDir(folder, TimeSpan.Zero, null, null);
+            T.Check("Limpieza: sin límite de antigüedad no queda nada, tampoco las carpetas", rep.Deleted == many + 2 && rep.Skipped == 0 && Directory.GetFileSystemEntries(dir).Length == 0,
+                rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
         }
 
         /// <summary>
@@ -575,10 +675,49 @@ namespace TweakLedger
                 T.Check("Permisos del usuario: al anotar en el registro y al terminar vuelven los del programa",
                     inside == admin && level == TokenImpersonationLevel.None && id.ImpersonationLevel == TokenImpersonationLevel.None, null);
             T.Check("Permisos del usuario: mientras tanto el programa sigue sabiendo con cuáles corre él", UserRights.Limited(() => Elevation.IsAdmin()) == admin, null);
+            // .NET pasa a los hilos que se abren entretanto los permisos con los que se trabaja, pero no la marca de UserRights.
+            bool inherited = false, back = false, asAdmin = !admin;
+            string failure = null;
+            UserRights.Limited<object>(() =>
+            {
+                Thread other = new Thread(() =>
+                {
+                    try
+                    {
+                        using (WindowsIdentity id = WindowsIdentity.GetCurrent()) inherited = id.ImpersonationLevel == TokenImpersonationLevel.Impersonation;
+                        UserRights.AsProgram(() =>
+                        {
+                            using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                            {
+                                asAdmin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+                                level = id.ImpersonationLevel;
+                            }
+                        });
+                        using (WindowsIdentity id = WindowsIdentity.GetCurrent()) back = (id.ImpersonationLevel == TokenImpersonationLevel.Impersonation) == inherited;
+                    }
+                    catch (Exception ex) { failure = ex.Message; }
+                });
+                level = TokenImpersonationLevel.Impersonation;
+                other.Start();
+                other.Join();
+                return null;
+            });
+            T.Check("Permisos del usuario: en un hilo abierto entretanto también vuelven los del programa",
+                failure == null && asAdmin == admin && level == TokenImpersonationLevel.None && back, failure ?? (inherited ? "el hilo heredó los permisos del usuario" : "el hilo no los heredó"));
             string why;
             bool threw = Fails(() => UserRights.Limited<object>(() => { throw new IOException("a propósito"); }), out why);
             using (WindowsIdentity id = WindowsIdentity.GetCurrent())
                 T.Check("Permisos del usuario: un error no deja el hilo a medias", threw && id.ImpersonationLevel == TokenImpersonationLevel.None, why);
+        }
+
+        /// <summary>La carpeta temporal de los programas que se abren con permisos de administrador: la propia o ninguna.</summary>
+        private static void TestChildTemp(TestLog T, string root)
+        {
+            string file = Path.Combine(root, "no es una carpeta"), own = Path.Combine(root, "temporal propia"), why, why2;
+            WriteText(file, "x");
+            bool closed = Fails(() => Shell.OwnTemp(null, false), out why) & Fails(() => Shell.OwnTemp(Path.Combine(file, "temp"), false), out why2);
+            T.Check("Sin carpeta temporal propia no se abre ningún programa: no se recurre a la de Windows ni a la de la cuenta", closed, why2 ?? why);
+            T.Check("La carpeta temporal propia se crea cuando hace falta", Shell.OwnTemp(own, false) == own && Directory.Exists(own), null);
         }
 
         private static void TestInstalledCopy(TestLog T, string root, ProtectedFolder rules)

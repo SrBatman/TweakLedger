@@ -231,10 +231,11 @@ namespace TweakLedger.Core
         }
 
         /// <summary>
-        /// ¿Se abre esa tarea con el nivel más alto de permisos de su cuenta? Lo dice el Programador de tareas, no el texto de la
-        /// definición. null = la tarea no existe o no se pudo leer.
+        /// ¿Pide esa tarea el nivel más alto de permisos de su cuenta? Lo dice el Programador de tareas, no el texto de la
+        /// definición. Que eso sean permisos de administrador depende de la cuenta: en una normal, el nivel más alto son los suyos
+        /// de siempre. null = la tarea no existe o no se pudo leer.
         /// </summary>
-        public static bool? RunsElevated(string fullPath)
+        public static bool? AsksHighest(string fullPath)
         {
             try
             {
@@ -276,17 +277,18 @@ namespace TweakLedger.Core
         }
 
         /// <summary>
-        /// Crea (o actualiza) una tarea en la carpeta raíz a partir de su XML. Se ejecuta en la sesión del usuario que indica
-        /// la propia definición, sin guardar ninguna contraseña.
+        /// Crea una tarea en la carpeta raíz a partir de su XML. Se ejecuta en la sesión del usuario que indica la propia
+        /// definición, sin guardar ninguna contraseña. Si ya hay una con ese nombre falla y no la toca: una tarea actualizada
+        /// seguiría siendo de quien la creó, con los permisos que tuviera sobre ella.
         /// </summary>
-        public static bool Register(string name, string xml, out string error)
+        public static bool Create(string name, string xml, out string error)
         {
             bool denied;
-            return RegisterCore(name, xml, 6 /* crear o actualizar */, out error, out denied);
+            return RegisterCore(name, xml, 2 /* solo crear */, out error, out denied);
         }
 
         /// <summary>
-        /// Pasa la definición por el mismo camino que Register, pero pidiendo al Programador de tareas que solo la compruebe
+        /// Pasa la definición por el mismo camino que Create, pero pidiendo al Programador de tareas que solo la compruebe
         /// (TASK_VALIDATE_ONLY): no se registra ni cambia nada. true = aceptada, false = rechazada, null = no se pudo
         /// comprobar porque Windows lo niega sin permisos de administrador.
         /// </summary>

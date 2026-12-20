@@ -71,13 +71,24 @@ namespace TweakLedger.Core
             finally { limited = false; }
         }
 
-        /// <summary>Vuelve un momento a los permisos del programa: el registro está en una carpeta donde el usuario no puede escribir.</summary>
+        /// <summary>
+        /// Vuelve un momento a los permisos del programa: el registro está en una carpeta donde el usuario no puede escribir. Se
+        /// mira con qué permisos trabaja de verdad el hilo, y no solo la marca de arriba: a un hilo abierto mientras se trabajaba
+        /// como el usuario, .NET le pasa esos permisos pero no la marca.
+        /// </summary>
         public static void AsProgram(Action work)
         {
-            if (!limited) { work(); return; }
+            bool was = limited;
+            if (!was && !Borrowed()) { work(); return; }
             limited = false;
             try { WindowsIdentity.RunImpersonated(SafeAccessTokenHandle.InvalidHandle, work); }
-            finally { limited = true; }
+            finally { limited = was; }
+        }
+
+        /// <summary>¿Trabaja este hilo con unos permisos que no son los del programa?</summary>
+        private static bool Borrowed()
+        {
+            using (WindowsIdentity thread = WindowsIdentity.GetCurrent(true)) return thread != null;
         }
 
         public static byte[] Read(string userFile) { return Run(() => File.ReadAllBytes(userFile)); }

@@ -47,8 +47,9 @@ namespace TweakLedger.Tweaks
 
     /// <summary>
     /// Limpieza de archivos basura. En varias de estas carpetas puede escribir cualquiera, y mientras se limpian otro programa podría
-    /// cambiar una subcarpeta por un enlace a otro sitio. Por eso cada archivo se abre, se comprueba dónde está de verdad y se borra
-    /// ese mismo (ver SafeFile): no se sigue ningún enlace ni se borra nada que esté fuera.
+    /// cambiar una subcarpeta por un enlace a otro sitio. Por eso la carpeta se abre una vez y todo lo demás sale de ella: lo que
+    /// hay dentro se lee de la carpeta abierta, y cada archivo se abre por su nombre desde la que lo contiene, se comprueba dónde
+    /// está de verdad y se borra ese mismo (ver SafeFile). No se sigue ningún enlace ni se borra nada que esté fuera.
     /// </summary>
     public static class Cleaner
     {
@@ -57,36 +58,43 @@ namespace TweakLedger.Tweaks
         private static readonly string ProgData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         // ------------------------------------------------------------------ recorrido seguro
-        private static void Walk(DirectoryInfo dir, Action<FileInfo> onFile, int depth)
+        /// <summary>
+        /// Recorre una carpeta ya abierta y sus subcarpetas, y avisa de cada archivo con la carpeta abierta en la que está. Cada
+        /// subcarpeta se abre a partir de la que la contiene, no de su ruta: da igual que otro programa la cambie por un enlace a
+        /// mitad del recorrido. En los enlaces no se entra.
+        /// </summary>
+        private static void Walk(SafeFile dir, SafeFile root, Action<SafeFile, SafeFile.Entry> onFile, int depth)
         {
             if (depth > 64) return;
-            FileInfo[] files;
-            try { files = dir.GetFiles(); } catch { files = new FileInfo[0]; }
-            foreach (FileInfo f in files) onFile(f);
-            DirectoryInfo[] subs;
-            try { subs = dir.GetDirectories(); } catch { subs = new DirectoryInfo[0]; }
-            foreach (DirectoryInfo d in subs)
+            List<SafeFile.Entry> entries;
+            try { entries = dir.Children(); }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+            foreach (SafeFile.Entry e in entries)
+                if (!e.IsFolder) onFile(dir, e);
+            foreach (SafeFile.Entry e in entries)
             {
+                if (!e.IsFolder || e.IsLink) continue; // no seguir uniones
                 try
                 {
-                    if ((d.Attributes & FileAttributes.ReparsePoint) != 0) continue; // no seguir uniones
+                    using (SafeFile sub = dir.ChildFolder(e.Name))
+                        if (IsPlainFolder(sub, root)) Walk(sub, root, onFile, depth + 1);
                 }
-                catch { continue; }
-                Walk(d, onFile, depth + 1);
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
+        }
+
+        /// <summary>Lo abierto es una carpeta de verdad (no un enlace puesto después de mirarla) y está dentro de la que se limpia.</summary>
+        private static bool IsPlainFolder(SafeFile f, SafeFile root)
+        {
+            return f != null && f.IsFolder && !f.IsLink && f.IsInside(root);
         }
 
         private static bool OldEnough(DateTime createdUtc, DateTime writtenUtc, TimeSpan minAge)
         {
             DateTime limit = DateTime.UtcNow - minAge;
             return minAge <= TimeSpan.Zero || (writtenUtc < limit && createdUtc < limit);
-        }
-
-        private static bool OldEnough(FileInfo f, TimeSpan minAge)
-        {
-            if (minAge <= TimeSpan.Zero) return true;
-            try { return OldEnough(f.CreationTimeUtc, f.LastWriteTimeUtc, minAge); }
-            catch { return false; }
         }
 
         private static string Norm(string p)
@@ -140,13 +148,21 @@ namespace TweakLedger.Tweaks
             return folder.Do(() =>
             {
                 long total = 0;
-                if (!IsSafeRoot(folder.Path)) return total;
-                Walk(new DirectoryInfo(folder.Path), f =>
+                try
                 {
-                    if (pattern != null && !Matches(f.Name, pattern)) return;
-                    if (!OldEnough(f, minAge)) return;
-                    try { total += f.Length; } catch { }
-                }, 0);
+                    // Solo se mide: se abre sin impedir que su dueño la borre o la renombre mientras tanto.
+                    using (SafeFile root = OpenRoot(folder, false))
+                    {
+                        if (root == null) return total;
+                        Walk(root, root, (dir, f) =>
+                        {
+                            if (pattern != null && !Matches(f.Name, pattern)) return;
+                            if (OldEnough(f.CreatedUtc, f.WrittenUtc, minAge)) total += f.Length;
+                        }, 0);
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
                 return total;
             });
         }
@@ -166,33 +182,48 @@ namespace TweakLedger.Tweaks
         internal static CleanReport CleanDir(CleanFolder folder, TimeSpan minAge, string pattern, CleanReport rep)
         {
             if (rep == null) rep = new CleanReport();
-            if (string.IsNullOrEmpty(folder.Path) || !Directory.Exists(folder.Path)) return rep;
+            if (string.IsNullOrEmpty(folder.Path)) return rep;
             return folder.Do(() =>
             {
-                using (SafeFile root = OpenRoot(folder))
+                if (!Directory.Exists(folder.Path)) return rep;
+                try
                 {
-                    if (root == null)
+                    using (SafeFile root = OpenRoot(folder, true))
                     {
-                        Logger.Warn("Limpieza: se omite {0} (carpeta protegida o enlace)", folder.Path);
-                        return rep;
+                        if (root == null)
+                        {
+                            Logger.Warn("Limpieza: se omite {0} (carpeta protegida o enlace)", folder.Path);
+                            return rep;
+                        }
+                        Walk(root, root, (dir, f) =>
+                        {
+                            if (pattern != null && !Matches(f.Name, pattern)) return;
+                            if (OldEnough(f.CreatedUtc, f.WrittenUtc, minAge)) DeleteFile(dir, f.Name, root, minAge, rep);
+                        }, 0);
+                        if (pattern == null) RemoveEmptyDirs(root, root, minAge, 0);
                     }
-                    DirectoryInfo dir = new DirectoryInfo(folder.Path);
-                    Walk(dir, f =>
-                    {
-                        if (pattern != null && !Matches(f.Name, pattern)) return;
-                        if (OldEnough(f, minAge)) DeleteFile(f.FullName, root, minAge, rep);
-                    }, 0);
-                    if (pattern == null) RemoveEmptyDirs(dir, root, minAge, 0);
                 }
+                catch (IOException ex) { NotOpened(folder.Path, ex, rep); }
+                catch (UnauthorizedAccessException ex) { NotOpened(folder.Path, ex, rep); }
                 return rep;
             });
         }
 
-        /// <summary>La carpeta abierta, para que nadie la cambie por otra mientras se limpia. null si no es una que se deba limpiar.</summary>
-        private static SafeFile OpenRoot(CleanFolder folder)
+        /// <summary>Una carpeta que no se deja abrir no impide limpiar las demás, y cuenta como algo que se quedó sin borrar.</summary>
+        private static void NotOpened(string path, Exception why, CleanReport rep)
+        {
+            Logger.Warn("Limpieza: no se pudo abrir {0}: {1}", path, why.Message);
+            rep.Skipped++;
+        }
+
+        /// <summary>
+        /// La carpeta abierta: es la única vez que se llega a ella por su ruta. Con keep, además, nadie puede cambiarla por otra
+        /// mientras se limpia. null si no es una que se deba limpiar.
+        /// </summary>
+        private static SafeFile OpenRoot(CleanFolder folder, bool keep)
         {
             if (!IsSafeRoot(folder.Path)) return null;
-            SafeFile root = SafeFile.Hold(folder.Path);
+            SafeFile root = keep ? SafeFile.Hold(folder.Path) : SafeFile.Folder(folder.Path);
             if (root == null) return null;
             bool inPlace = !folder.OfWindows || string.Equals(root.RealPath, Path.GetFullPath(folder.Path).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             if (root.IsFolder && !root.IsLink && inPlace) return root;
@@ -200,12 +231,15 @@ namespace TweakLedger.Tweaks
             return null;
         }
 
-        /// <summary>Borra un archivo solo si está de verdad dentro de esa carpeta. Si es un enlace, borra el enlace y no aquello a lo que apunta.</summary>
-        internal static void DeleteFile(string path, SafeFile root, TimeSpan minAge, CleanReport rep)
+        /// <summary>
+        /// Borra un archivo de una carpeta ya abierta, solo si está de verdad dentro de la que se limpia. Si es un enlace, borra el
+        /// enlace y no aquello a lo que apunta.
+        /// </summary>
+        internal static void DeleteFile(SafeFile dir, string name, SafeFile root, TimeSpan minAge, CleanReport rep)
         {
             try
             {
-                using (SafeFile f = SafeFile.ForDeleting(path))
+                using (SafeFile f = dir.ChildForDeleting(name))
                 {
                     if (f == null) return;                      // ya no está
                     if (f.IsFolder || !f.IsInside(root) || !OldEnough(f.CreatedUtc, f.WrittenUtc, minAge) || !f.Delete())
@@ -221,18 +255,26 @@ namespace TweakLedger.Tweaks
         }
 
         /// <summary>Borra subcarpetas vacias que tambien sean antiguas (no las que una app acaba de crear).</summary>
-        private static void RemoveEmptyDirs(DirectoryInfo dir, SafeFile root, TimeSpan minAge, int depth)
+        private static void RemoveEmptyDirs(SafeFile dir, SafeFile root, TimeSpan minAge, int depth)
         {
             if (depth > 64) return;
-            DirectoryInfo[] subs;
-            try { subs = dir.GetDirectories(); } catch { return; }
-            foreach (DirectoryInfo d in subs)
+            List<SafeFile.Entry> entries;
+            try { entries = dir.Children(); }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+            foreach (SafeFile.Entry e in entries)
             {
+                if (!e.IsFolder || e.IsLink) continue;
                 try
                 {
-                    if ((d.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    RemoveEmptyDirs(d, root, minAge, depth + 1);
-                    using (SafeFile f = SafeFile.ForDeleting(d.FullName))
+                    using (SafeFile sub = dir.ChildFolder(e.Name))
+                        if (IsPlainFolder(sub, root)) RemoveEmptyDirs(sub, root, minAge, depth + 1);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                try
+                {
+                    using (SafeFile f = dir.ChildForDeleting(e.Name))
                     {
                         // Windows no borra una carpeta que no esté vacía.
                         if (f != null && f.IsFolder && !f.IsLink && f.IsInside(root) && OldEnough(f.CreatedUtc, f.WrittenUtc, minAge)) f.Delete();
@@ -293,23 +335,21 @@ namespace TweakLedger.Tweaks
         /// </summary>
         internal static bool EmptyBin(CleanFolder bin, CleanReport rep)
         {
-            if (string.IsNullOrEmpty(bin.Path) || !Directory.Exists(bin.Path)) return false;
+            if (string.IsNullOrEmpty(bin.Path)) return false;
             return bin.Do(() =>
             {
-                using (SafeFile root = OpenRoot(bin))
+                using (SafeFile root = OpenRoot(bin, true))
                 {
                     if (root == null) return false;
-                    DirectoryInfo dir = new DirectoryInfo(bin.Path);
                     try
                     {
-                        // El filtro de Windows también mira los nombres cortos (8.3): por eso se comprueba otra vez el de verdad.
-                        foreach (FileSystemInfo item in dir.GetFileSystemInfos("$R*"))
-                            if (item.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase)) DeleteItem(item, root, rep, 0);
-                        foreach (FileInfo card in dir.GetFiles("$I*"))
+                        List<SafeFile.Entry> all = root.Children();
+                        foreach (SafeFile.Entry item in all)
+                            if (item.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase)) DeleteItem(root, item, root, rep, 0);
+                        foreach (SafeFile.Entry card in all)
                         {
-                            if (!card.Name.StartsWith("$I", StringComparison.OrdinalIgnoreCase)) continue;
-                            string pair = Path.Combine(bin.Path, "$R" + card.Name.Substring(2));
-                            if (!File.Exists(pair) && !Directory.Exists(pair)) DeleteFile(card.FullName, root, TimeSpan.Zero, rep);
+                            if (card.IsFolder || !card.Name.StartsWith("$I", StringComparison.OrdinalIgnoreCase)) continue;
+                            if (!Exists(root, "$R" + card.Name.Substring(2))) DeleteFile(root, card.Name, root, TimeSpan.Zero, rep);
                         }
                     }
                     catch (IOException) { }
@@ -319,33 +359,35 @@ namespace TweakLedger.Tweaks
             });
         }
 
+        /// <summary>¿Sigue habiendo algo con ese nombre en la carpeta? Si no se puede saber, se da por hecho que sí.</summary>
+        private static bool Exists(SafeFile dir, string name)
+        {
+            try
+            {
+                using (SafeFile f = dir.ChildLook(name)) return f != null;
+            }
+            catch (IOException) { return true; }
+            catch (UnauthorizedAccessException) { return true; }
+        }
+
         /// <summary>
         /// Borra un archivo, o una carpeta con todo lo que tiene. En un enlace no se entra: se borra el enlace y no aquello a lo
         /// que lleva. Como en DeleteFile, solo se borra lo que está de verdad dentro de esa carpeta.
         /// </summary>
-        private static void DeleteItem(FileSystemInfo item, SafeFile root, CleanReport rep, int depth)
+        private static void DeleteItem(SafeFile parent, SafeFile.Entry item, SafeFile root, CleanReport rep, int depth)
         {
-            bool folder, link;
-            try
+            if (!item.IsFolder)
             {
-                folder = (item.Attributes & FileAttributes.Directory) != 0;
-                link = (item.Attributes & FileAttributes.ReparsePoint) != 0;
-            }
-            catch
-            {
-                rep.Skipped++;
-                return;
-            }
-            if (!folder)
-            {
-                DeleteFile(item.FullName, root, TimeSpan.Zero, rep);
+                DeleteFile(parent, item.Name, root, TimeSpan.Zero, rep);
                 return;
             }
             try
             {
-                if (!link && depth < 64)
-                    foreach (FileSystemInfo inner in new DirectoryInfo(item.FullName).GetFileSystemInfos()) DeleteItem(inner, root, rep, depth + 1);
-                using (SafeFile f = SafeFile.ForDeleting(item.FullName))
+                if (!item.IsLink && depth < 64)
+                    using (SafeFile dir = parent.ChildFolder(item.Name))
+                        if (IsPlainFolder(dir, root))
+                            foreach (SafeFile.Entry inner in dir.Children()) DeleteItem(dir, inner, root, rep, depth + 1);
+                using (SafeFile f = parent.ChildForDeleting(item.Name))
                 {
                     // Windows no borra una carpeta que no esté vacía: si algo de dentro no se dejó borrar, se queda.
                     if (f != null && (!f.IsFolder || !f.IsInside(root) || !f.Delete())) rep.Skipped++;
@@ -468,7 +510,7 @@ namespace TweakLedger.Tweaks
                 CleanDir(dumpDirs[0], TimeSpan.Zero, null, rep);
                 CleanDir(dumpDirs[1], TimeSpan.Zero, null, rep);
                 CleanDir(dumpDirs[2], TimeSpan.Zero, "*.dmp", rep);
-                using (SafeFile windows = SafeFile.Look(Win)) if (windows != null) DeleteFile(fullDump, windows, TimeSpan.Zero, rep);
+                using (SafeFile windows = SafeFile.Look(Win)) if (windows != null) DeleteFile(windows, Path.GetFileName(fullDump), windows, TimeSpan.Zero, rep);
                 return rep;
             };
             L.Add(dumps);
@@ -514,7 +556,12 @@ namespace TweakLedger.Tweaks
             bin.Clean = () =>
             {
                 CleanReport rep = new CleanReport();
-                foreach (string path in Bins()) EmptyAccountBin(path, rep);
+                foreach (string path in Bins())
+                {
+                    try { EmptyAccountBin(path, rep); }
+                    catch (IOException ex) { NotOpened(path, ex, rep); }
+                    catch (UnauthorizedAccessException ex) { NotOpened(path, ex, rep); }
+                }
                 Native.SHUpdateRecycleBinIcon();
                 return rep;
             };

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,12 +14,18 @@ namespace TweakLedger.Core
     /// cualquiera: entre mirar una ruta y usarla, otro programa puede cambiar una de sus carpetas por un enlace que lleve a otro
     /// sitio. Por eso aquí se comprueba lo que ya está abierto y se lee o se borra eso mismo, sin volver a pasar por la ruta.
     /// Si lo último de la ruta es un enlace, se abre el propio enlace y no aquello a lo que apunta.
+    ///
+    /// Dentro de una carpeta ya abierta tampoco se vuelve a pasar por rutas: lo que hay en ella se lee de la carpeta abierta
+    /// (Children) y cada cosa se abre por su nombre a partir de ella (ChildFolder, ChildForDeleting).
     /// </summary>
     internal sealed class SafeFile : IDisposable
     {
         private const uint ReadData = 0x1, ReadAttributes = 0x80, DeleteAccess = 0x10000, ReadControl = 0x20000, ReadAll = 0x80000000;
         private const uint ShareRead = 1, ShareWrite = 2, ShareDelete = 4, ShareAll = ShareRead | ShareWrite | ShareDelete;
         private const uint OpenExisting = 3, OpenReparsePoint = 0x00200000, BackupSemantics = 0x02000000;
+        // Para NtCreateFile: SYNCHRONIZE, FILE_SYNCHRONOUS_IO_NONALERT y FILE_OPEN_REPARSE_POINT.
+        private const uint Synchronize = 0x00100000, WaitForEach = 0x20, DontFollow = 0x00200000;
+        private static readonly char[] NotInName = { '\\', '/', ':' };
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Information
@@ -45,6 +52,41 @@ namespace TweakLedger.Core
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool GetKernelObjectSecurity(SafeFileHandle handle, int what, byte[] descriptor, int length, out int needed);
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, IntPtr buffer, uint size);
+
+        /// <summary>OBJECT_ATTRIBUTES: desde qué carpeta abierta se busca un nombre, y cuál.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ObjectAttributes
+        {
+            public int Length;
+            public IntPtr RootDirectory, ObjectName;
+            public uint Attributes;
+            public IntPtr SecurityDescriptor, SecurityQualityOfService;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoStatus
+        {
+            public IntPtr Status, Information;
+        }
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref ObjectAttributes attributes, out IoStatus status, IntPtr allocationSize,
+                                               uint fileAttributes, uint share, uint disposition, uint options, IntPtr ea, uint eaLength);
+
+        [DllImport("ntdll.dll")]
+        private static extern int RtlNtStatusToDosError(int status);
+
+        /// <summary>Lo que hay en una carpeta, tal como lo da Windows al leer la carpeta abierta.</summary>
+        internal sealed class Entry
+        {
+            public string Name;
+            public bool IsFolder, IsLink;
+            public long Length;
+            public DateTime CreatedUtc, WrittenUtc;
+        }
+
         private readonly SafeFileHandle handle;
         private readonly string path;
         private string finalPath;
@@ -69,14 +111,14 @@ namespace TweakLedger.Core
             IsLink = (i.Attributes & (uint)FileAttributes.ReparsePoint) != 0;
             Links = (int)i.Links;
             Length = ((long)i.SizeHigh << 32) | i.SizeLow;
-            CreatedUtc = Time(i.CreatedHigh, i.CreatedLow);
-            WrittenUtc = Time(i.WrittenHigh, i.WrittenLow);
+            CreatedUtc = Time(((long)i.CreatedHigh << 32) | i.CreatedLow);
+            WrittenUtc = Time(((long)i.WrittenHigh << 32) | i.WrittenLow);
         }
 
         /// <summary>Una fecha imposible cuenta como futura: quien borra por antigüedad no debe tomarla por antigua.</summary>
-        private static DateTime Time(uint high, uint low)
+        private static DateTime Time(long fileTime)
         {
-            try { return DateTime.FromFileTimeUtc(((long)high << 32) | low); }
+            try { return DateTime.FromFileTimeUtc(fileTime); }
             catch (ArgumentOutOfRangeException) { return DateTime.MaxValue; }
         }
 
@@ -107,6 +149,115 @@ namespace TweakLedger.Core
         /// <summary>Una carpeta que, mientras siga abierta aquí, nadie puede renombrar ni cambiar por otra.</summary>
         public static SafeFile Hold(string folder) { return Open(folder, ReadAttributes | ReadData, ShareRead | ShareWrite); }
 
+        /// <summary>Una carpeta para ver qué hay en ella, sin impedir que otro programa la borre o la renombre mientras tanto.</summary>
+        public static SafeFile Folder(string path) { return Open(path, ReadAttributes | ReadData, ShareAll); }
+
+        /// <summary>Algo de esta carpeta, para borrarlo con Delete.</summary>
+        public SafeFile ChildForDeleting(string name) { return Child(name, ReadAttributes | DeleteAccess, ShareAll); }
+
+        /// <summary>Una subcarpeta, para ver qué hay en ella. No impide que otro programa la borre o la renombre mientras tanto.</summary>
+        public SafeFile ChildFolder(string name) { return Child(name, ReadAttributes | ReadData, ShareAll); }
+
+        /// <summary>Algo de esta carpeta, solo para saber si está y qué es.</summary>
+        public SafeFile ChildLook(string name) { return Child(name, ReadAttributes, ShareAll); }
+
+        /// <summary>
+        /// Abre algo de esta carpeta por su nombre, a partir de la carpeta abierta: Windows busca solo ese nombre y solo en ella, sin
+        /// volver a recorrer una ruta que otro programa puede haber cambiado, y sin los límites de las rutas (260 caracteres, nombres
+        /// acabados en punto o en espacio). Si es un enlace se abre el enlace. null si no existe.
+        /// </summary>
+        private SafeFile Child(string name, uint access, uint share)
+        {
+            string full = path + "\\" + name;
+            // Con una barra o con dos puntos ya no sería un nombre: sería un camino hacia otra carpeta, o una parte de un archivo.
+            if (string.IsNullOrEmpty(name) || name.Length > 255 || name == "." || name == ".." || name.IndexOfAny(NotInName) >= 0)
+                throw new IOException("No es el nombre de un archivo (" + full + ")");
+            int bytes = name.Length * 2;
+            IntPtr text = Marshal.AllocHGlobal(16 + bytes);          // UNICODE_STRING y, detrás, sus letras
+            bool kept = false;
+            try
+            {
+                Marshal.WriteInt16(text, 0, (short)bytes);
+                Marshal.WriteInt16(text, 2, (short)bytes);
+                Marshal.WriteInt32(text, 4, 0);
+                Marshal.WriteIntPtr(text, IntPtr.Size, IntPtr.Add(text, 16));
+                Marshal.Copy(name.ToCharArray(), 0, IntPtr.Add(text, 16), name.Length);
+                handle.DangerousAddRef(ref kept);
+                ObjectAttributes oa = new ObjectAttributes();
+                oa.Length = Marshal.SizeOf(typeof(ObjectAttributes));
+                oa.RootDirectory = handle.DangerousGetHandle();
+                oa.ObjectName = text;
+                oa.Attributes = 0x40;                                 // sin distinguir mayúsculas, como el resto de Windows
+                SafeFileHandle h;
+                IoStatus io;
+                int status = NtCreateFile(out h, access | Synchronize, ref oa, out io, IntPtr.Zero, 0, share, 1 /* abrir lo que hay */,
+                                          WaitForEach | DontFollow, IntPtr.Zero, 0);
+                if (status >= 0) return new SafeFile(h, full);
+                if (h != null) h.Dispose();
+                int code = RtlNtStatusToDosError(status);
+                if (code == 2 || code == 3) return null;
+                throw Failure(code, full);
+            }
+            finally
+            {
+                if (kept) handle.DangerousRelease();
+                Marshal.FreeHGlobal(text);
+            }
+        }
+
+        /// <summary>
+        /// Lo que hay en esta carpeta. Se lee de la carpeta que está abierta y no de su ruta, así que es lo que hay en ella aunque
+        /// entretanto la hayan cambiado de sitio o hayan puesto otra con su nombre. Hace falta haberla abierto con Hold, Folder o
+        /// ChildFolder.
+        /// </summary>
+        public List<Entry> Children()
+        {
+            const int fromStart = 15 /* FileFullDirectoryRestartInfo */, more = 14 /* FileFullDirectoryInfo */, size = 64 * 1024, fixedPart = 68;
+            List<Entry> all = new List<Entry>();
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                for (int what = fromStart; ; what = more)
+                {
+                    if (!GetFileInformationByHandleEx(handle, what, buffer, size))
+                    {
+                        int code = Marshal.GetLastWin32Error();
+                        if (code == 18 || (code == 2 && what == fromStart)) break;      // no hay más; en la raíz de un disco vacío, nada
+                        throw Failure(code, path);
+                    }
+                    int at = 0;
+                    while (true)
+                    {
+                        if (at > size - fixedPart) throw Unreadable();
+                        int next = Marshal.ReadInt32(buffer, at), bytes = Marshal.ReadInt32(buffer, at + 60);
+                        if (bytes < 0 || bytes > size - at - fixedPart || next < 0 || next > size - at) throw Unreadable();
+                        string name = Marshal.PtrToStringUni(IntPtr.Add(buffer, at + fixedPart), bytes / 2);
+                        if (name != "." && name != "..")
+                        {
+                            uint attributes = (uint)Marshal.ReadInt32(buffer, at + 56);
+                            Entry e = new Entry();
+                            e.Name = name;
+                            e.IsFolder = (attributes & (uint)FileAttributes.Directory) != 0;
+                            e.IsLink = (attributes & (uint)FileAttributes.ReparsePoint) != 0;
+                            e.Length = Marshal.ReadInt64(buffer, at + 40);
+                            e.CreatedUtc = Time(Marshal.ReadInt64(buffer, at + 8));
+                            e.WrittenUtc = Time(Marshal.ReadInt64(buffer, at + 24));
+                            all.Add(e);
+                        }
+                        if (next == 0) break;
+                        at += next;
+                    }
+                }
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+            return all;
+        }
+
+        private Exception Unreadable()
+        {
+            return new IOException("Windows devolvió una lista de archivos que no se entiende (" + path + ")");
+        }
+
         /// <summary>
         /// Un archivo abierto para leerlo que, mientras siga abierto aquí, nadie puede cambiar, borrar ni renombrar, ni tampoco
         /// las carpetas en las que está. null si no existe o no es un archivo de verdad (una carpeta o un enlace). Admite los
@@ -116,7 +267,15 @@ namespace TweakLedger.Core
         {
             SafeFile f = Open(path, ReadAll, ShareRead);
             if (f == null) return null;
-            if (!f.IsFolder && !f.IsLink) return new FileStream(f.handle, FileAccess.Read);
+            try
+            {
+                if (!f.IsFolder && !f.IsLink) return new FileStream(f.handle, FileAccess.Read);
+            }
+            catch
+            {
+                f.Dispose();
+                throw;
+            }
             f.Dispose();
             return null;
         }

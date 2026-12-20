@@ -138,6 +138,21 @@ namespace TweakLedger
             string xml = BoostAuto.TaskXml(odd, sid);
             T.Check("Tarea de inicio: la ruta sobrevive al XML", BoostAuto.CommandOf(xml) == odd && BoostAuto.ArgumentsOf(xml) == BoostAuto.TrayArg, BoostAuto.CommandOf(xml));
             T.Check("Tarea de inicio: se reconoce de qué cuenta es", BoostAuto.UserOf(xml) == sid && BoostAuto.UserOf("<Principals><UserId>otra</UserId></Principals>") == null && BoostAuto.UserOf(null) == null, null);
+            // De quién es una tarea: la de TweakLedger es la de una cuenta de administrador. La cuenta inventada no existe en ningún equipo.
+            const string nobody = "S-1-5-21-1-2-3-4999";
+            List<SecurityIdentifier> admins = Elevation.LocalAdministrators();
+            bool known = true;
+            foreach (SecurityIdentifier account in admins) known &= Elevation.IsAdministrator(account.Value);
+            T.Check("Cuentas de administrador: lo son las del grupo de administradores del equipo y ninguna otra",
+                known && !Elevation.IsAdministrator(null) && !Elevation.IsAdministrator("no es una cuenta") && !Elevation.IsAdministrator(nobody) && (!Elevation.IsAdmin() || Elevation.IsAdministrator(sid)),
+                admins.Count + " en el grupo");
+            T.Check("Tarea de inicio: la de una cuenta normal no pasa por la de TweakLedger, pida los permisos que pida",
+                !BoostAuto.IsOwn(true, BoostAuto.TaskXml(odd, nobody)) && !BoostAuto.IsOwn(true, "<Principals><UserId>otra</UserId></Principals>") && !BoostAuto.IsOwn(true, null), null);
+            string adminSid = Elevation.IsAdmin() ? sid : admins.Count > 0 ? admins[0].Value : null;
+            if (adminSid == null) T.Info("Tarea de inicio: Windows no dice qué cuentas son de administrador; no se comprueba cuál es la de TweakLedger");
+            else
+                T.Check("Tarea de inicio: la de TweakLedger es la de una cuenta de administrador que pide el nivel más alto de permisos",
+                    BoostAuto.IsOwn(true, BoostAuto.TaskXml(odd, adminSid)) && !BoostAuto.IsOwn(false, BoostAuto.TaskXml(odd, adminSid)) && !BoostAuto.IsOwn(null, BoostAuto.TaskXml(odd, adminSid)), null);
             string err, err2;
             T.Check("Tarea de inicio: el Programador de tareas acepta la definición (sin registrarla)", Tasks.ValidateXml(xml, out err), err);
             bool rejected = !Tasks.ValidateXml(xml.Replace("<LogonType>InteractiveToken</LogonType>", "<LogonType>NoExiste</LogonType>"), out err2);
@@ -156,7 +171,7 @@ namespace TweakLedger
                 Tasks.Delete("TweakLedger-autoprueba-no-existe", out err4);
             }
             T.Check("Tarea de inicio: la comprobación no dejó ninguna tarea", !left, null);
-            T.Check("Tarea de inicio: de una que no existe no se dice que sea de TweakLedger", Tasks.RunsElevated(@"\TweakLedger-autoprueba-no-existe") == null, null);
+            T.Check("Tarea de inicio: de una que no existe no se dice que sea de TweakLedger", Tasks.AsksHighest(@"\TweakLedger-autoprueba-no-existe") == null, null);
 
             Tweak auto = BoostAuto.AutostartTweak();
             TweakState st = auto.SafeCheck();
