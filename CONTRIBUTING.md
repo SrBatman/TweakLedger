@@ -22,7 +22,7 @@ bin\TweakLedger.exe --games-report juegos.txt
 
 Si usas TweakLedger en ese mismo equipo, añade `--datos carpeta` a cualquiera de ellas: usará esa carpeta en lugar de `C:\Program Files\TweakLedger\Datos` y no tocará tu diario ni tus ajustes. La ventana no admite esa opción, a propósito: lo que aplicara no quedaría en el diario de verdad.
 
-- `--selftest` debe terminar en `RESULTADO: TODO OK`. No cambia Windows: usa una clave del registro temporal, archivos en la carpeta temporal y entradas de prueba en el diario, y lo borra todo al acabar. Como escribe en el diario, no se ejecuta si hay una ventana de TweakLedger abierta (también oculta junto al reloj): ciérrala antes o usa `--datos`. Pásala como administrador, que es como Windows lo abre: con los permisos normales se salta dos comprobaciones de la carpeta de datos.
+- `--selftest` debe terminar en `RESULTADO: TODO OK`. No cambia Windows: usa una clave del registro temporal, archivos en la carpeta temporal y entradas de prueba en el diario, y lo borra todo al acabar. Como escribe en el diario, no se ejecuta si hay una ventana de TweakLedger abierta (también oculta junto al reloj): ciérrala antes o usa `--datos`. Pásala como administrador, que es como Windows lo abre: con los permisos normales se salta dos comprobaciones de la carpeta de datos y la captura real de 3 segundos de la medición de FPS.
 - `--analyze` escribe el diagnóstico del equipo, la lectura de la página Equipo y el estado de cada ajuste.
 - `--screenshots` guarda una captura de cada pantalla sin aplicar nada. Revisa que tu cambio se ve bien y que el registro no muestra avisos.
 - `--gpu-report` escribe las gráficas, sus drivers y lo que cada driver responde sobre los ajustes que TweakLedger maneja. No cambia nada.
