@@ -6,7 +6,7 @@ Where this file names a visual role it uses semantic words only: *accent, neutra
 
 Conventions used in this file
 
-- Prose is in English. **Every Spanish string is final UI copy** and can be pasted as is.
+- Prose is in English. **Every Spanish string is final UI copy** and can be pasted as is. Spanish is the source language: the texts in the other ones are translations of it and live in `src/Lang`.
 - `{braces}` are runtime placeholders. Always implement singular and plural forms; never print "(s)".
 - "FF-applied" = the tweak is active and `Backup.HasEntries(id)` is true. "Native" = active, no backup.
 - A "task" = any background operation that changes the system (apply, revert, clean, remove, Office, Boost).
@@ -129,7 +129,7 @@ Page title = nav label. Window title: `TweakLedger` only. Drop the tagline under
 ```
 
 - **Sidebar badges.** Optimizar: count of staged changes. Game Boost: a dot while active. Nothing else.
-- **Sidebar footer.** Pill "Reinicio pendiente" (only when true, click opens the restart dialog), then the version. Nothing when all is well.
+- **Sidebar footer.** Pill "Reinicio pendiente" (only when true, click opens the restart dialog), then the version and, on the same line, a globe that opens the language menu. The same menu opens from the first row of Preferencias.
 - **Banner slot** (top of content, pushes content down, not dismissible while true): not elevated; restart pending (Inicio only).
 - **Page bar** (sticky bottom of the page): pending changes in Optimizar, selection in Limpieza and Apps.
 - **Activity bar** (bottom of the window, hidden when idle): progress and results of tasks. Replaces today's status strip; the idle text "Listo" is removed.

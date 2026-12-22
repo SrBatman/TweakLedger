@@ -255,6 +255,7 @@ Geometry (x from the window's left edge; `H` = client height)
 | Divider | 1 px border.subtle, x 16-191, y=282 |
 | Item content | Icon 16 px at x=20, top+9. Label `FontRow` at x=46, vertically centered. Badge right-aligned 10 px from the item's right edge. |
 | Version | `FontCaption`, text.tertiary, x=16, box y=H-32 to H-16 |
+| Language | S icon button with glyph E774 16 px, right edge at x=192, centered on the version's line |
 | Restart pill | Only when a restart is pending: x=16, y=H-68, 176 x 28, radius 6, fill warning A=36; glyph E777 12 px (warning) at x+10; "Reinicio pendiente" `FontCaption` warning at x+28. Hover fill A=56, pressed A=46, focus ring. |
 
 Nav item states
@@ -442,7 +443,7 @@ At most two per row, right-aligned before the control slot, 6 px apart, priority
 ```
 
 - Leading checkbox only in Limpieza and Apps (box at x=16, y=20; text starts at x=44). Otherwise text starts at x=16.
-- Title: text.primary, never truncated by design. Second line: text.secondary, one line, ellipsis.
+- Title: text.primary, never truncated by design. Second line: text.secondary, one line, ellipsis: the expanded row shows it whole. A row that cannot be expanded grows by one text line instead and writes it in two.
 - From the right: 16 padding, chevron slot 12 (glyph E70D collapsed, E70E expanded, 12 px, text.tertiary), 12 gap, control slot (right-aligned: switch 36, boxed segmented 172 or 184, S button, or a size figure 96 wide), 16 gap, then tags and notes.
 - Rows that cannot expand leave the chevron slot empty so controls stay in one column.
 - If the text block would get narrower than 200 px, drop tags (lowest priority first), never the control.
@@ -562,7 +563,7 @@ Container, height 104, padding 24. **Pinned**: it stays under the header while t
 | Caption | `FontBody` text.secondary at (24, 64). When there is no caption the big text is vertically centered. |
 | Button | L, right-aligned 24 px from the edge, vertically centered. Primary for "Limpiar {tamaño}" and "Ejecutar mantenimiento"; secondary for "Analizar de nuevo" and "Reintentar". |
 
-**Inline card** (the hibernation cross-link; also the one-way Office action): a container 56 px high, padding-x 16, text `FontBody` text.secondary vertically centered (Office: label `FontRow` + line `FontBody`, as a two-line row), one button right-aligned 12 px from the edge (secondary S "Ver en Optimizar"; danger M "Desinstalar Office").
+**Inline card** (the hibernation cross-link; also the one-way Office action): a container 56 px high, padding-x 16, text `FontBody` text.secondary vertically centered, in two lines when it does not fit in one (Office: label `FontRow` + line `FontBody`, as a two-line row), one button right-aligned 12 px from the edge (secondary S "Ver en Optimizar"; danger M "Desinstalar Office").
 
 ### 5.19 Key-value grid ("Tu equipo")
 
@@ -594,7 +595,7 @@ Sits under the header, above tabs and body, and pushes them down by its height +
 
 ### 5.22 Activity bar, progress line, spinner
 
-- **Bar**: 44 px high, spans the whole content area (sidebar edge to window edge), docked at the bottom, visible only while a task runs or reports. Fill bg.raised. Content is aligned to the column: status glyph 16 px at the column's left edge; text `FontBody` text.primary 8 px after it, one line, ellipsis; right-aligned to the column: up to two S buttons (first secondary, second ghost) and, in the result state only, an S icon button with glyph E711 12 px ("Cerrar").
+- **Bar**: 44 px high, spans the whole content area (sidebar edge to window edge), docked at the bottom, visible only while a task runs or reports. Fill bg.raised. Content is aligned to the column: status glyph 16 px at the column's left edge; text `FontBody` text.primary 8 px after it, one line or, if it does not fit, two; right-aligned to the column: up to two S buttons (first secondary, second ghost) and, in the result state only, an S icon button with glyph E711 12 px ("Cerrar").
 - **Line**: the bar's top edge is a 2 px line across its full width.
 
 | Look | Glyph | Top line |
@@ -613,8 +614,8 @@ The bar's fill and text never change color: the glyph and the line carry the res
 
 One at a time; a new one replaces the current one.
 
-- Height 40, radius 10, fill bg.raised, 1 px border.strong, shadow. Padding-x 16. Text `FontBody` text.primary, one line. Optional action: a link in `FontLabel` accent.text 16 px after the text. No icon, no close button.
-- Width = content, min 200, max 520 (the text gets the ellipsis).
+- Height 40, radius 10, fill bg.raised, 1 px border.strong, shadow. Padding-x 16. Text `FontBody` text.primary, one line; a text that does not fit takes two and the toast grows by one line. Optional action: a link in `FontLabel` accent.text 16 px after the text. No icon, no close button.
+- Width = content, min 200, max 520.
 - Position: centered on the column, 16 px above the bottom edge of the body (so it sits above the page bar and the activity bar when they are visible).
 - 4 s (6 s with an action); the timer pauses while the pointer is over it. Never used for errors.
 
@@ -645,7 +646,7 @@ Details dialog (D12) list items are 44 px rows: status glyph 16 px (E930 success
 Opens 4 px under the "Más opciones" icon button, right-aligned to it. It never leaves the window, and a button that is not at the right edge of its page (a game card, 5.31) keeps its menu inside the page column: the menu slides right until its left edge meets the column's, instead of covering the sidebar.
 
 - Min-width 220, radius 10, fill bg.raised, 1 px border.strong, shadow, padding 4.
-- Item: height 32, radius 6, padding-x 12, `FontBody` text.primary, left-aligned. Hover or keyboard highlight: overlay.hover. Pressed: overlay.press. Disabled: text.disabled. Plain text only: no icons, no check marks, no shortcuts.
+- Item: height 32, radius 6, padding-x 12, `FontBody` text.primary, left-aligned. Hover or keyboard highlight: overlay.hover. Pressed: overlay.press. Disabled: text.disabled. Plain text only: no icons, no shortcuts. Only a menu that chooses one of several (the language) marks the current one, with a check mark (E73E) at its right.
 - Appears instantly; closes on click outside, Esc, or after a choice.
 
 ### 5.26 Tooltip
@@ -734,6 +735,7 @@ Font: **Segoe MDL2 Assets** (`C:\Windows\Fonts\segmdl2.ttf`, version 1.79 on Win
 | Restart pending (sidebar pill, banner) | Counter-clockwise circular arrow | U+E777 | 12 (pill), 16 (banner) |
 | Not elevated (banner) | Shield outline | U+EA18 | 16 |
 | Empty log | Terminal window | U+E756 | 24 |
+| Language (sidebar) | Globe | U+E774 | 16 |
 
 That is the whole set: 23 glyphs. Text buttons, tags, toasts, menu items, section headers and the key-value grid have no icons.
 
@@ -1028,7 +1030,7 @@ Sidebar stays 208. Content area 796, padding 24, column x=232..979 (748). Header
 | Subtitle, second lines, intro lines | Ellipsis (subtitle, second lines) or wrap to two lines (intro: row becomes 48) |
 | Search field | 200 px wide |
 | Inicio hero | Actions leave the right column and sit in a bottom row, right-aligned, 16 px under the text block; text block gets the full width; hero grows to about 232 |
-| Game Boost options | The three cells stack as three 52 px rows (container 156) because a cell would be narrower than 290 |
+| Game Boost options | Two columns. When a text of the current language does not fit in its cell, the cells stack as 52 px rows |
 | Game Boost state card | Summary wraps to two lines (card 120) |
 | Rows | Tags are dropped (lowest priority first) when the text block would fall under 200 px; controls never move or shrink |
 | Page bar | The detail caption is dropped if it does not fit; buttons never wrap |
@@ -1090,7 +1092,7 @@ Each line is a yes/no check against a screenshot at 1220 x 800.
 
 **Type**
 
-7. DO: only Segoe UI Regular and Semibold, Consolas for technical values, at the seven sizes of section 3. DON'T: bold, italic, light, other sizes.
+7. DO: only Segoe UI Regular and Semibold, Consolas for technical values, at the seven sizes of section 3. In Chinese, Microsoft YaHei UI (its bold, as it has no semibold) and in Japanese, Yu Gothic UI: Segoe UI lacks those characters. DON'T: bold, italic, light, other sizes.
 8. DON'T: any ALL CAPS word that is not an acronym; any letter-spaced text.
 9. DO: titles complete; second lines end in "…" when they do not fit. DON'T: clipped text, overlapping text, "(s)" plurals, text touching a container edge (minimum 16 px).
 10. DO: sizes and counts right-aligned in one column per list, Spanish number format ("12,5 GB").
@@ -1099,7 +1101,7 @@ Each line is a yes/no check against a screenshot at 1220 x 800.
 
 11. DO: page title, subtitle, tabs, intro line, section labels, containers, page bar and banner all start at the same x (240 at the default size) and end at the same x (1172). DON'T: any block 1 to 6 px off those two lines.
 12. DO: inside containers every title starts 16 px from the left edge (44 px after a checkbox); every chevron is 16 px from the right edge; every control ends 40 px from the right edge.
-13. DO: list rows on pages are 56 px (two lines) or 40 px (one line), nothing in between. Buttons are 28, 32 or 40 px high.
+13. DO: list rows on pages are 56 px (two lines) or 40 px (one line), nothing in between. The only exception is a row that cannot be expanded and whose second line does not fit: it grows by one text line. Buttons are 28, 32 or 40 px high.
 14. DO: radii are 4, 6, 10 or 12 only; all container outlines are 1 px in border.default; all dividers are 1 px in border.subtle and run edge to edge.
 15. DO: 20 px between blocks, section header glued to its container. DON'T: stacked empty space above 32 px, or two blocks closer than 12 px.
 
