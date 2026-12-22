@@ -26,6 +26,10 @@ if not exist "%CSC%" (
   echo No se encontro csc.exe de .NET Framework 4.x en %CSC%
   exit /b 1
 )
+if not exist "src\Lang\*.po" (
+  echo Faltan los textos de los idiomas: no hay ningun archivo .po en src\Lang
+  exit /b 1
+)
 
 REM --- Firma: lo necesario se comprueba ANTES de compilar, para no sustituir
 REM     el ejecutable por uno que luego no se pueda firmar.
@@ -58,11 +62,14 @@ if not exist "%SIGNTOOL%" goto no_signtool
 
 :compile
 if not exist bin mkdir bin
+REM Los textos de cada idioma van dentro del ejecutable: uno por archivo de src\Lang.
+set "TEXTS="
+for %%F in (src\Lang\*.po) do call set "TEXTS=%%TEXTS%% /resource:src\Lang\%%~nxF,Lang.%%~nxF"
 "%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /codepage:65001 ^
   /out:bin\TweakLedger.exe /win32manifest:app.manifest ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
   /r:System.Management.dll /r:System.ServiceProcess.dll /r:System.Web.Extensions.dll ^
-  /recurse:src\*.cs
+  %TEXTS% /recurse:src\*.cs
 if errorlevel 1 (
   echo.
   echo *** ERROR DE COMPILACION ***

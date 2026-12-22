@@ -164,7 +164,7 @@ namespace TweakLedger.UI
                 RunTask("Quitando el inicio con Windows…", ctx => { if (Tasks.Delete(BoostAuto.TaskName, out err)) Tasks.Delete(BoostAuto.LegacyTaskName, out err); }, ctx =>
                 {
                     if (err != null || ctx.Error != null)
-                        ShowResult(Tone.Warning, "No se pudo quitar la tarea de inicio. " + Copy.Reason(err ?? ctx.Error.Message), false, false);
+                        ShowResult(Tone.Warning, Lang.F("No se pudo quitar la tarea de inicio. {0}", Copy.Reason(err ?? ctx.Error.Message)), false, false);
                     else HideActivity();
                     RefreshStates(null);
                 });
@@ -180,12 +180,12 @@ namespace TweakLedger.UI
             tray.Icon = Icon ?? SystemIcons.Application;
             tray.Text = AppInfo.Name;
             ContextMenuStrip m = new ContextMenuStrip();
-            ToolStripMenuItem open = new ToolStripMenuItem("Abrir TweakLedger");
+            ToolStripMenuItem open = new ToolStripMenuItem();
             open.Font = new Font(open.Font, FontStyle.Bold);
             open.Click += (s, e) => ShowFromTray();
-            trayAuto = new ToolStripMenuItem("Game Boost automático");
+            trayAuto = new ToolStripMenuItem();
             trayAuto.Click += (s, e) => SetAutoBoost(!BoostAuto.Enabled);
-            ToolStripMenuItem quit = new ToolStripMenuItem("Salir de TweakLedger");
+            ToolStripMenuItem quit = new ToolStripMenuItem();
             quit.Click += (s, e) => ExitFromTray();
             m.Items.Add(open);
             m.Items.Add(trayAuto);
@@ -193,6 +193,9 @@ namespace TweakLedger.UI
             m.Items.Add(quit);
             m.Opening += (s, e) =>
             {
+                open.Text = Lang.T("Abrir TweakLedger");
+                trayAuto.Text = Lang.T("Game Boost automático");
+                quit.Text = Lang.T("Salir de TweakLedger");
                 trayAuto.Checked = BoostAuto.Enabled;
                 trayAuto.Enabled = !Busy;
             };
@@ -206,9 +209,10 @@ namespace TweakLedger.UI
             if (tray == null) return;
             try
             {
-                string text = AppInfo.Name;
-                if (GameBoost.Active) text += AutoOwned && !string.IsNullOrEmpty(autoLogic.Game) ? " · Game Boost activo (" + autoLogic.Game + ")" : " · Game Boost activo";
-                else if (BoostAuto.Enabled) text += " · esperando a que abras un juego";
+                string state = null;
+                if (GameBoost.Active) state = AutoOwned && !string.IsNullOrEmpty(autoLogic.Game) ? Lang.F("Game Boost activo ({0})", autoLogic.Game) : "Game Boost activo";
+                else if (BoostAuto.Enabled) state = "esperando a que abras un juego";
+                string text = state == null ? AppInfo.Name : AppInfo.Name + " · " + Lang.T(state);
                 tray.Text = text.Length > 63 ? text.Substring(0, 63) : text;   // Windows no admite más
             }
             catch { }
@@ -223,8 +227,8 @@ namespace TweakLedger.UI
             balloonAnchor = null;      // este aviso no lleva a ninguna fila
             try
             {
-                tray.ShowBalloonTip(6000, "TweakLedger sigue abierto",
-                    "Se queda junto al reloj para activar Game Boost cuando abras un juego. Para cerrarlo del todo: clic derecho en su icono y «Salir de TweakLedger».",
+                tray.ShowBalloonTip(6000, Lang.T("TweakLedger sigue abierto"),
+                    Lang.T("Se queda junto al reloj para activar Game Boost cuando abras un juego. Para cerrarlo del todo: clic derecho en su icono y «Salir de TweakLedger»."),
                     ToolTipIcon.Info);
             }
             catch { }

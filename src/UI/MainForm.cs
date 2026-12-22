@@ -50,6 +50,7 @@ namespace TweakLedger.UI
             this.screenshotDir = screenshotDir;
             Ui.Static = screenshotDir != null;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Tk.Scale = g.DpiX / 96f;
+            Tk.UseFonts(Lang.Current.Code);
 
             Text = AppInfo.Name;
             BackColor = Tk.Canvas;
@@ -113,6 +114,7 @@ namespace TweakLedger.UI
 
             sidebar.Navigate += key => Navigate(key);
             sidebar.RestartClicked += (s, e) => AskRestart();
+            sidebar.Globe.Click += (s, e) => OpenLanguageMenu(sidebar.RectangleToScreen(sidebar.Globe.Bounds));
             activity.ShownChanged += (s, e) => LayoutShell();
             activity.ActionClicked += OnActivityAction;
 
@@ -270,7 +272,7 @@ namespace TweakLedger.UI
             List<string[]> lines = new List<string[]>();
             if (BoostAuto.RefreshTrouble == null) return lines;
             foreach (string what in BoostAuto.RefreshTrouble) lines.Add(new[] { "warn", BoostAuto.AutostartTitle, what });
-            lines.Add(new[] { "info", "Qué puedes hacer", "Mira en la página Game Boost si «" + BoostAuto.AutostartTitle + "» sigue marcado y, si no, márcalo de nuevo." });
+            lines.Add(new[] { "info", "Qué puedes hacer", Lang.F("Mira en la página Game Boost si «{0}» sigue marcado y, si no, márcalo de nuevo.", BoostAuto.AutostartTitle) });
             return lines;
         }
 
@@ -363,26 +365,17 @@ namespace TweakLedger.UI
             Rectangle r = RectangleToClient(anchor.RectangleToScreen(anchor.ClientRectangle));
             FControl f = anchor as FControl;
             if (f != null) r.Inflate(-f.Halo, -f.Halo);
-            menu.Open(r, items, handlers);
+            menu.Open(r, items, handlers, false, Rectangle.Empty, -1);
         }
 
         /// <summary>Abre el menú bajo un rectángulo dado en coordenadas de pantalla (botones pintados dentro de una lista).</summary>
-        internal void OpenMenuAt(Rectangle screenRect, string[] items, Action[] handlers)
-        {
-            OpenMenuAt(screenRect, items, handlers, false);
-        }
-
         /// <param name="atPoint">El rectángulo es el punto de un clic derecho: el menú nace ahí.</param>
-        internal void OpenMenuAt(Rectangle screenRect, string[] items, Action[] handlers, bool atPoint)
-        {
-            OpenMenuAt(screenRect, items, handlers, atPoint, Rectangle.Empty);
-        }
-
         /// <param name="screenWithin">Franja, en coordenadas de pantalla, de la que el menú no debe salirse por los lados.</param>
-        internal void OpenMenuAt(Rectangle screenRect, string[] items, Action[] handlers, bool atPoint, Rectangle screenWithin)
+        /// <param name="mark">La opción que ya está puesta, si el menú es para elegir una.</param>
+        internal void OpenMenuAt(Rectangle screenRect, string[] items, Action[] handlers, bool atPoint = false, Rectangle screenWithin = default(Rectangle), int mark = -1)
         {
             Rectangle within = screenWithin.Width > 0 ? RectangleToClient(screenWithin) : Rectangle.Empty;
-            menu.Open(RectangleToClient(screenRect), items, handlers, atPoint, within);
+            menu.Open(RectangleToClient(screenRect), items, handlers, atPoint, within, mark);
         }
 
         /// <summary>Solo para las capturas: cierra el menú abierto.</summary>

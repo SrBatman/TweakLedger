@@ -37,7 +37,7 @@ namespace TweakLedger.UI
         {
             string[] t = new string[DnsTool.Providers.Length + 1];
             t[0] = "Usa el servidor que da tu router o tu proveedor de Internet.";
-            for (int i = 0; i < DnsTool.Providers.Length; i++) t[i + 1] = DnsTool.Providers[i].V4[0] + " · " + DnsTool.Providers[i].Note;
+            for (int i = 0; i < DnsTool.Providers.Length; i++) t[i + 1] = Lang.F("{0} · {1}", DnsTool.Providers[i].V4[0], DnsTool.Providers[i].Note);
             return t;
         }
 
@@ -93,8 +93,8 @@ namespace TweakLedger.UI
             if (!dns.Found) return "No hay un adaptador de red activo.";
             if (dns.ProviderId == null) return "Automático: el servidor lo da tu router o tu proveedor de Internet.";
             DnsProvider p = DnsTool.Find(dns.ProviderId);
-            if (p != null) return p.Name + " (" + p.V4[0] + "). " + p.Note;
-            return "Fijado a mano: " + string.Join(", ", dns.V4.Length > 0 ? dns.V4 : dns.V6) + ".";
+            if (p != null) return Lang.F("{0} ({1}). {2}", p.Name, p.V4[0], p.Note);
+            return Lang.F("Fijado a mano: {0}.", Lang.Join(", ", dns.V4.Length > 0 ? dns.V4 : dns.V6));
         }
 
         private void Rebuild()
@@ -154,9 +154,9 @@ namespace TweakLedger.UI
                 d.Add(Detail.Heading("Qué cambia"));
                 d.Add(Detail.Para("El DNS traduce nombres como epicgames.com a direcciones. Cambiarlo no baja el ping dentro de la partida: afecta a lo que tarda en " +
                                   "empezar una conexión. Puede acelerar la carga de webs y lanzadores y evita los fallos del DNS de algunos proveedores."));
-                foreach (DnsProvider p in DnsTool.Providers) d.Add(Detail.KeyValue(p.Name, string.Join(", ", p.V4) + ". " + p.Note));
-                d.Add(Detail.Para("Se aplica al adaptador activo" + (dns != null && dns.Found ? " (" + dns.Alias + ")" : "") + ", en IPv4 e IPv6. Una VPN conectada usa su propio DNS. " +
-                                  "Lo que tenías antes queda guardado: vuelve a Automático aquí o revierte el cambio en Historial."));
+                foreach (DnsProvider p in DnsTool.Providers) d.Add(Detail.KeyValue(p.Name, Lang.F("{0} · {1}", Lang.Join(", ", p.V4), p.Note)));
+                d.Add(Detail.Para(Lang.Text(dns != null && dns.Found ? Lang.F("Se aplica al adaptador activo ({0}), en IPv4 e IPv6.", dns.Alias) : "Se aplica al adaptador activo, en IPv4 e IPv6.",
+                                            "Una VPN conectada usa su propio DNS. Lo que tenías antes queda guardado: vuelve a Automático aquí o revierte el cambio en Historial.")));
             }
             else if (r.Id == "netreset")
             {
@@ -209,7 +209,7 @@ namespace TweakLedger.UI
                 else
                 {
                     DnsProvider p = providerId == null ? null : DnsTool.Find(providerId);
-                    string text = p == null ? "DNS en automático" : "DNS: " + p.Name;
+                    string text = p == null ? "DNS en automático" : Lang.F("DNS: {0}", p.Name);
                     App.HideActivity();
                     if (offerUndo && before != DnsTool.Custom) App.ToastMsg(text, "Deshacer", () => ApplyDns(before, false));
                     else App.ToastMsg(text);
@@ -236,7 +236,7 @@ namespace TweakLedger.UI
                 if (ex != null) err = ex.Message;
                 if (err == null) return;
                 Logger.Warn("No se pudo abrir {0}: {1}", p.Title, err);
-                App.ShowResult(Tone.Warning, "No se pudo abrir " + p.Title + ".", false, false);
+                App.ShowResult(Tone.Warning, Lang.F("No se pudo abrir {0}.", p.Title), false, false);
             });
         }
 

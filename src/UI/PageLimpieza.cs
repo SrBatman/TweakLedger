@@ -165,7 +165,7 @@ namespace TweakLedger.UI
                 big = Copy.Size(bytes);
                 bigSuffix = "para liberar";
                 caption = Copy.N(files + maint, "{0} categoría seleccionada", "{0} categorías seleccionadas");
-                label = "Limpiar " + Copy.Size(bytes);
+                label = Lang.F("Limpiar {0}", Copy.Size(bytes));
             }
             else if (maint > 0) { big = "Sin archivos que borrar"; caption = "Solo tareas de mantenimiento"; label = "Ejecutar mantenimiento"; }
             else { big = "Nada seleccionado"; enabled = false; }
@@ -264,14 +264,14 @@ namespace TweakLedger.UI
                 Tweak hib = App.Find(HibernateId);
                 if (hib != null && App.StateOf(HibernateId) == TweakState.NotApplied)
                 {
-                    string text = hiberSize > 0 ? "¿Necesitas más espacio? Quitar la hibernación libera unos " + Copy.Size(hiberSize) + "."
+                    string text = hiberSize > 0 ? Lang.F("¿Necesitas más espacio? Quitar la hibernación libera unos {0}.", Copy.Size(hiberSize))
                                                 : "¿Necesitas más espacio? Quitar la hibernación libera el espacio de su archivo en el disco de Windows.";
                     rows.Add(Row.Block("hibernate", w => Tk.S(Tk.InlineCardH), (im, r) =>
                     {
                         Kit.Container(im.G, r);
                         int bw = Kit.ButtonWidth("Ver en Optimizar", BtnKind.Secondary, Tk.BtnS), bh = Tk.S(Tk.BtnS);
                         im.Button("see", new Rectangle(r.Right - Tk.S(16) - bw, r.Y + (r.Height - bh) / 2, bw, bh), "Ver en Optimizar", BtnKind.Secondary, true, false, null);
-                        Gfx.Left(im.G, text, Tk.FBody, Tk.T2, r.X + Tk.S(16), r.Y, r.Width - bw - Tk.S(48), r.Height);
+                        Gfx.LeftFit(im.G, text, Tk.FBody, Tk.T2, r.X + Tk.S(16), r.Y, r.Width - bw - Tk.S(48), r.Height);
                     }, "see"));
                 }
             }
@@ -295,7 +295,7 @@ namespace TweakLedger.UI
             else if (results.TryGetValue(t.Id, out rep))
             {
                 if (maintenance) r.Note = string.IsNullOrEmpty(rep.Note) ? "Hecho" : "Omitido";
-                else if (rep.Freed > 0 || rep.Deleted > 0) { r.Note = "Liberado " + Copy.Size(rep.Freed); r.NoteTone = Tone.Success; }
+                else if (rep.Freed > 0 || rep.Deleted > 0) { r.Note = Lang.F("Liberado {0}", Copy.Size(rep.Freed)); r.NoteTone = Tone.Success; }
                 else r.Note = "Omitido";
             }
             else if (!maintenance)
@@ -343,14 +343,15 @@ namespace TweakLedger.UI
                 d.Kind = DialogKind.Danger;
                 if (files > 0)
                 {
-                    d.Title = "Limpiar " + Copy.Size(bytes);
+                    d.Title = Lang.F("Limpiar {0}", Copy.Size(bytes));
                     d.Action = d.Title;
-                    d.Body = Copy.N(files, "Se borrarán de forma permanente los archivos de {0} categoría. ", "Se borrarán de forma permanente los archivos de {0} categorías. ") + "Los archivos en uso se omiten.";
+                    d.Body = Lang.Text(Copy.N(files, "Se borrarán de forma permanente los archivos de {0} categoría.", "Se borrarán de forma permanente los archivos de {0} categorías."),
+                                       "Los archivos en uso se omiten.");
                     d.Items = new List<Row>();
                     foreach (CleanTarget t in run)
                     {
                         if (Maintenance(t)) continue;
-                        Row it = Row.Item(t.Id, Meta.CleanName(t) + " · " + Copy.Size(SizeOf(t)), null);
+                        Row it = Row.Item(t.Id, Lang.F("{0} · {1}", Meta.CleanName(t), Copy.Size(SizeOf(t))), null);
                         it.Static = true;
                         d.Items.Add(it);
                     }
@@ -358,7 +359,7 @@ namespace TweakLedger.UI
                     {
                         long rb;
                         App.CleanSizes.TryGetValue("recycle", out rb);
-                        d.Warn("Incluye la Papelera de reciclaje (" + Copy.Size(rb) + "). No podrás recuperar esos archivos.");
+                        d.Warn(Lang.F("Incluye la Papelera de reciclaje ({0}). No podrás recuperar esos archivos.", Copy.Size(rb)));
                     }
                     if (shaders) d.Warn("Incluye la caché de sombreadores. Habrá tirones en las primeras partidas mientras se regenera.");
                 }
@@ -383,7 +384,7 @@ namespace TweakLedger.UI
                     CleanTarget t = run[i];
                     string id = t.Id;
                     if (id == "dism") ctx.Report("Limpiando componentes de Windows… Puede tardar de 5 a 15 minutos.", 0, 0);
-                    else ctx.Report("Limpiando " + (i + 1) + " de " + total + " · " + Meta.CleanName(t), i, total);
+                    else ctx.Report(Lang.F("Limpiando {0} de {1} · {2}", i + 1, total, Meta.CleanName(t)), i, total);
                     ctx.Post(() => { cleaningId = id; Rebuild(); });
                     CleanReport rep;
                     try { rep = t.Clean(); }
@@ -408,7 +409,8 @@ namespace TweakLedger.UI
                 App.Persist("didPermanent", "1");
                 if (ctx.Error != null) App.ShowResult(Tone.Danger, "No se pudo completar la tarea.", false, false);
                 else if (files == 0) App.ShowResult(Tone.Success, "Mantenimiento terminado", false, false);
-                else App.ShowResult(Tone.Success, Copy.Size(freed) + " liberados" + (skipped > 0 ? ". " + Copy.N(skipped, "Se omitió {0} archivo en uso.", "Se omitieron {0} archivos en uso.") : ""), false, false);
+                else App.ShowResult(Tone.Success, skipped == 0 ? Lang.F("{0} liberados", Copy.Size(freed))
+                    : Lang.Text(Lang.F("{0} liberados.", Copy.Size(freed)), Copy.N(skipped, "Se omitió {0} archivo en uso.", "Se omitieron {0} archivos en uso.")), false, false);
                 Rebuild();
                 // Nuevo análisis automático; las notas "Liberado" se quedan hasta que el usuario cambie algo.
                 App.ScanCleaner(null);

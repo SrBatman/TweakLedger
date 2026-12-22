@@ -76,16 +76,50 @@ namespace TweakLedger.UI
         public const string FontMonoName = "Consolas";
         public const string FontIconName = "Segoe MDL2 Assets";
 
-        public static readonly Font FTitle = new Font(FontUiSemibold, 15f);
-        public static readonly Font FLabel = new Font(FontUiSemibold, 9f);
-        public static readonly Font FRow = new Font(FontUi, 9.75f);
-        public static readonly Font FBody = new Font(FontUi, 9f);
-        public static readonly Font FCap = new Font(FontUi, 8.25f);
+        // Dependen del idioma: las pone UseFonts.
+        public static Font FTitle, FLabel, FRow, FBody, FCap, FHero;
+        public static Font FBodyUnderline, FLabelUnderline;             // enlace bajo el puntero
         public static readonly Font FMono = new Font(FontMonoName, 9f);
-        public static readonly Font FHero = new Font(FontUiSemibold, 24f);
         public static readonly Font FBrand = new Font(FontUiSemibold, 10.5f);
-        public static readonly Font FBodyUnderline = new Font(FontUi, 9f, FontStyle.Underline);     // enlace bajo el puntero
-        public static readonly Font FLabelUnderline = new Font(FontUiSemibold, 9f, FontStyle.Underline);
+
+        static Tk() { UseFonts(null); }
+
+        /// <summary>
+        /// Pone la letra que corresponde a un idioma (su código). Segoe UI no tiene caracteres chinos ni japoneses: Windows los sacaría
+        /// de otra letra, y los que comparten las dos escrituras podrían salir con la forma de la que no toca.
+        /// </summary>
+        public static void UseFonts(string language)
+        {
+            string plain = FontUi, strong = FontUiSemibold;
+            FontStyle weight = FontStyle.Regular;
+            float small = 8.25f;
+            if (language == "zh" && Installed("Microsoft YaHei UI"))
+            {
+                plain = strong = "Microsoft YaHei UI";
+                weight = FontStyle.Bold;                                // no tiene seminegrita
+                small = 9f;                                             // por debajo de 12 px los trazos se emborronan
+            }
+            else if (language == "ja" && Installed("Yu Gothic UI"))
+            {
+                plain = "Yu Gothic UI";
+                strong = "Yu Gothic UI Semibold";
+                small = 9f;
+            }
+            FTitle = new Font(strong, 15f, weight);
+            FLabel = new Font(strong, 9f, weight);
+            FRow = new Font(plain, 9.75f);
+            FBody = new Font(plain, 9f);
+            FCap = new Font(plain, small);
+            FHero = new Font(strong, 24f, weight);
+            FBodyUnderline = new Font(plain, 9f, FontStyle.Underline);
+            FLabelUnderline = new Font(strong, 9f, weight | FontStyle.Underline);
+        }
+
+        private static bool Installed(string family)
+        {
+            try { using (new FontFamily(family)) return true; }
+            catch (ArgumentException) { return false; }
+        }
 
         private static readonly Dictionary<int, Font> IconFonts = new Dictionary<int, Font>();
 
@@ -198,6 +232,7 @@ namespace TweakLedger.UI
         public const char IcMeasure = '\uE9D9';
         public const char IcGames = '\uE8F1';
         public const char IcDevice = '\uE950';
+        public const char IcGlobe = '\uE774';
         // solo para la réplica de la barra de título en las capturas (DrawToBitmap no captura la de DWM)
         public const char IcCaptionMin = '';
         public const char IcCaptionMax = '';

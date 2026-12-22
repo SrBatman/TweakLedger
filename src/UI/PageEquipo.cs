@@ -241,7 +241,7 @@ namespace TweakLedger.UI
                     return;
                 }
                 Logger.Error("Reinicio a la BIOS: {0}", why ?? (error != null ? error.Message : "sin respuesta"));
-                App.ShowResult(Tone.Warning, "Windows no pudo preparar el reinicio a la BIOS. Reinicia desde el menú Inicio y entra con la tecla de tu placa: " + key + ".", false, false);
+                App.ShowResult(Tone.Warning, Lang.F("Windows no pudo preparar el reinicio a la BIOS. Reinicia desde el menú Inicio y entra con la tecla de tu placa: {0}.", key), false, false);
             });
         }
 
@@ -393,7 +393,7 @@ namespace TweakLedger.UI
                 sub.Add(k.Kind);
                 if (k.Bytes > 0) sub.Add(Capacity(k.Bytes));
                 if (k.Letters.Length > 0) sub.Add(k.Letters);
-                Row r = Row.Item("disk-" + k.Number, k.Name, string.Join(" · ", sub.ToArray()));
+                Row r = Row.Item("disk-" + k.Number, k.Name, Lang.Join(" · ", sub));
                 r.Data = k;
                 switch (k.Verdict.Level)
                 {
@@ -438,8 +438,8 @@ namespace TweakLedger.UI
             }
             else
             {
-                last = Row.Item("session", "Última sesión de juego: " + s.Game, Copy.When(s.When) + " · " + Duration(s.Minutes));
-                last.Fact = "máx. " + EquipText.Degrees(s.PeakC);
+                last = Row.Item("session", Lang.F("Última sesión de juego: {0}", s.Game), Lang.F("{0} · {1}", Copy.When(s.When), Duration(s.Minutes)));
+                last.Fact = Lang.F("máx. {0}", EquipText.Degrees(s.PeakC));
                 Mark(last, s.Level >= 2 ? 3 : (s.Level == 1 ? 2 : 0));
                 last.Expandable = true;
             }
@@ -452,9 +452,10 @@ namespace TweakLedger.UI
             int level = ThermalRules.Level(t.Celsius, t.WarnC);
             r.Data = t;
             r.Title = string.IsNullOrEmpty(t.Name) ? "Tarjeta gráfica" : t.Name;
-            string sub = "Empieza a frenarse a " + EquipText.Degrees(ThermalRules.Limit(t.WarnC));
-            if (t.MaxFanRpm > 0 || t.FanRpm > 0) sub += " · ventilador " + (t.FanRpm > 0 ? "a " + EquipText.Fan(t.FanRpm) : "parado");
-            r.Sub = sub;
+            List<string> sub = new List<string> { Lang.F("Empieza a frenarse a {0}", EquipText.Degrees(ThermalRules.Limit(t.WarnC))) };
+            if (t.FanRpm > 0) sub.Add(Lang.F("ventilador a {0}", EquipText.Fan(t.FanRpm)));
+            else if (t.MaxFanRpm > 0) sub.Add("ventilador parado");
+            r.Sub = Lang.Join(" · ", sub);
             r.Fact = EquipText.Degrees(t.Celsius);
             Mark(r, level >= 2 ? 3 : (level == 1 ? 2 : 0));
             r.Expandable = true;
@@ -476,10 +477,10 @@ namespace TweakLedger.UI
 
         private static string StepsText(string title, List<string> todo, List<string> notes)
         {
-            StringBuilder sb = new StringBuilder(title);
-            sb.AppendLine();
-            for (int i = 0; i < todo.Count; i++) sb.AppendLine((i + 1) + ". " + todo[i]);
-            if (notes != null) foreach (string n in notes) sb.AppendLine(n);
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(Lang.T(title));
+            for (int i = 0; i < todo.Count; i++) sb.AppendLine((i + 1) + ". " + Lang.T(todo[i]));
+            if (notes != null) foreach (string n in notes) sb.AppendLine(Lang.T(n));
             return sb.ToString();
         }
 
@@ -522,18 +523,18 @@ namespace TweakLedger.UI
             else if (a.Verdict == RamVerdict.Single)
                 d.Add(Detail.Para("Para trabajar en doble canal hace falta un segundo módulo de la misma capacidad (mejor, del mismo modelo) en la ranura del otro canal."));
 
-            d.Add(Detail.Heading("Módulos instalados" + (e.Slots > 0 ? " (" + e.Modules.Count + " de " + e.Slots + " ranuras)" : "")));
+            d.Add(Detail.Heading(e.Slots > 0 ? Lang.F("Módulos instalados ({0} de {1} ranuras)", e.Modules.Count, e.Slots) : "Módulos instalados"));
             List<string[]> pairs = new List<string[]>();
             foreach (RamModule m in e.Modules)
             {
                 List<string> parts = new List<string>();
-                parts.Add(m.Gb + " GB");
-                parts.Add(m.Channel != null ? "canal " + m.Channel : "canal desconocido");
+                parts.Add(Lang.F("{0} GB", m.Gb));
+                parts.Add(m.Channel != null ? Lang.F("canal {0}", m.Channel) : "canal desconocido");
                 string type = RamLayout.TypeName(m.MemType);
                 if (m.Configured > 0) parts.Add((type.Length > 0 ? type + " " : "") + m.Configured + " MHz");
                 else if (type.Length > 0) parts.Add(type);
                 if (!string.IsNullOrWhiteSpace(m.Part)) parts.Add(m.Part.Trim());
-                pairs.Add(new[] { m.Locator.Length > 0 ? m.Locator : "Ranura", string.Join(" · ", parts.ToArray()) });
+                pairs.Add(new[] { m.Locator.Length > 0 ? m.Locator : "Ranura", Lang.Join(" · ", parts) });
             }
             d.Add(Detail.Well(pairs));
             if (a.MixedKits && e.Modules.Count > 1)
@@ -562,7 +563,7 @@ namespace TweakLedger.UI
                 string caveat = Copy.MemoryCaveat(e.Modules.Count, rated);
                 if (caveat != null) notes.Add(caveat);
                 notes.Add(Copy.MemoryVerify(rated));
-                d.Add(Detail.Heading(g.GenericMemory ? "Cómo activarlo (pasos generales)" : "Cómo activarlo en una BIOS de " + g.Name));
+                d.Add(Detail.Heading(g.GenericMemory ? "Cómo activarlo (pasos generales)" : Lang.F("Cómo activarlo en una BIOS de {0}", g.Name)));
                 AddSteps(d, todo);
                 foreach (string n in notes) d.Add(Detail.Para(n));
                 steps[r.Id] = StepsText(p.Title(), todo, notes);
@@ -606,7 +607,7 @@ namespace TweakLedger.UI
                 if (g.RebarNote != null) notes.Add(g.RebarNote);
                 if (b.EarlyRtx30) notes.Add(EquipText.RebarEarly);
                 notes.Add("Al volver a Windows, esta página debe decir «Resizable BAR activado».");
-                d.Add(Detail.Heading(g.GenericRebar ? "Cómo activarlo (pasos generales)" : "Cómo activarlo en una BIOS de " + g.Name));
+                d.Add(Detail.Heading(g.GenericRebar ? "Cómo activarlo (pasos generales)" : Lang.F("Cómo activarlo en una BIOS de {0}", g.Name)));
                 AddSteps(d, todo);
                 foreach (string n in notes) d.Add(Detail.Para(n));
                 steps[r.Id] = StepsText(b.Title(), todo, notes);
@@ -615,7 +616,7 @@ namespace TweakLedger.UI
 
             List<string[]> facts = new List<string[]>();
             if (b.GpuName.Length > 0) facts.Add(new[] { "Tarjeta gráfica", b.GpuName });
-            if (b.LargestMb > 0) facts.Add(new[] { "Mayor rango de memoria", EquipText.Mb(b.LargestMb) + (b.State == RebarState.Off ? " (el tamaño clásico)" : "") });
+            if (b.LargestMb > 0) facts.Add(new[] { "Mayor rango de memoria", b.State == RebarState.Off ? Lang.F("{0} (el tamaño clásico)", EquipText.Mb(b.LargestMb)) : EquipText.Mb(b.LargestMb) });
             if (e.Uefi != null) facts.Add(new[] { "Arranque de Windows", e.Uefi == true ? "UEFI" : "heredado (BIOS/CSM)" });
             if (e.SystemGpt != null) facts.Add(new[] { "Disco de Windows", e.SystemGpt == true ? "GPT" : "MBR" });
             if (facts.Count > 0)
@@ -659,10 +660,11 @@ namespace TweakLedger.UI
             facts.Add(new[] { "Ahora", EquipText.Degrees(t.Celsius) });
             double peak = sample != null ? 0 : App.ThermalPeak(t.Name);
             if (peak > 0) facts.Add(new[] { "Máxima vista", EquipText.Degrees(peak) });
-            facts.Add(new[] { "Empieza a frenarse", EquipText.Degrees(ThermalRules.Limit(t.WarnC)) + (t.WarnC > 0 ? "" : " (valor habitual: el driver no indica el suyo)") });
+            string limit = EquipText.Degrees(ThermalRules.Limit(t.WarnC));
+            facts.Add(new[] { "Empieza a frenarse", t.WarnC > 0 ? limit : Lang.F("{0} (valor habitual: el driver no indica el suyo)", limit) });
             if (t.MaxC > 0) facts.Add(new[] { "Máxima admitida", EquipText.Degrees(t.MaxC) });
             if (t.MaxFanRpm > 0 || t.FanRpm > 0)
-                facts.Add(new[] { "Ventilador", EquipText.Fan(t.FanRpm) + (t.MaxFanRpm > 0 ? " (máximo " + t.MaxFanRpm.ToString("N0", c) + " rpm)" : "") });
+                facts.Add(new[] { "Ventilador", t.MaxFanRpm > 0 ? Lang.F("{0} (máximo {1} rpm)", EquipText.Fan(t.FanRpm), t.MaxFanRpm.ToString("N0", c)) : EquipText.Fan(t.FanRpm) });
             d.Add(Detail.Well(facts));
             d.Add(Detail.Para("Al llegar a su límite la tarjeta baja su rendimiento para protegerse, y eso se nota como tirones. " +
                               "La temperatura que importa es la que alcanza jugando: TweakLedger la mide mientras hay un juego abierto, avisa si llega al límite y guarda la máxima de cada sesión."));
@@ -692,14 +694,14 @@ namespace TweakLedger.UI
         {
             CultureInfo c = CultureInfo.CurrentCulture;
             double gb = bytes / 1e9;
-            if (gb >= 1000) return (gb / 1000).ToString("0.#", c) + " TB";
-            return Math.Round(gb).ToString("0", c) + " GB";
+            if (gb >= 1000) return Lang.F("{0} TB", (gb / 1000).ToString("0.#", c));
+            return Lang.F("{0} GB", Math.Round(gb).ToString("0", c));
         }
 
         private static string Duration(int minutes)
         {
             if (minutes < 60) return Copy.N(Math.Max(1, minutes), "{0} minuto", "{0} minutos");
-            return (minutes / 60) + " h " + (minutes % 60) + " min";
+            return Lang.F("{0} h {1} min", minutes / 60, minutes % 60);
         }
 
         // ------------------------------------------------------------------ bloque de la guía de BIOS
@@ -707,8 +709,8 @@ namespace TweakLedger.UI
         private static string BrandCaption(EquipmentReport e, string brand)
         {
             if (e.Brand != null)
-                return brand == e.Brand ? "Detectada en tu equipo: " + BiosGuide.NameOf(e.Brand) + ". Los pasos de esta página usan sus menús."
-                                        : "En tu equipo se detectó " + BiosGuide.NameOf(e.Brand) + ", pero has elegido otra. Los pasos de esta página usan la que elijas.";
+                return brand == e.Brand ? Lang.F("Detectada en tu equipo: {0}. Los pasos de esta página usan sus menús.", BiosGuide.NameOf(e.Brand))
+                                        : Lang.F("En tu equipo se detectó {0}, pero has elegido otra. Los pasos de esta página usan la que elijas.", BiosGuide.NameOf(e.Brand));
             return brand == BiosGuide.Other ? "Tu placa no indica su marca. Elige la tuya y los pasos de esta página usarán sus menús."
                                             : "Elegida por ti. Los pasos de esta página usan sus menús.";
         }
@@ -768,7 +770,7 @@ namespace TweakLedger.UI
                         if (im.Focus(zone)) Kit.FocusRing(g, rc, Tk.R6);
                         im.Area(zone, rc, true, null);
                     }
-                    else im.Button(zone, rc, name, BtnKind.Secondary, true, false, "Ver los menús de " + BiosGuide.NameOf(id));
+                    else im.Button(zone, rc, name, BtnKind.Secondary, true, false, Lang.F("Ver los menús de {0}", BiosGuide.NameOf(id)));
                 }
             }
             y += chipsH + Tk.S(14);
@@ -784,7 +786,7 @@ namespace TweakLedger.UI
             int th = Tk.S(18) + kh;
             if (g != null)
             {
-                Gfx.Left(g, guide.Id == BiosGuide.Other ? "Tecla para entrar en la BIOS" : "Tecla para entrar en la BIOS de " + guide.Name, Tk.FCap, Tk.T3, ix, y, tw, Tk.S(16));
+                Gfx.Left(g, guide.Id == BiosGuide.Other ? "Tecla para entrar en la BIOS" : Lang.F("Tecla para entrar en la BIOS de {0}", guide.Name), Tk.FCap, Tk.T3, ix, y, tw, Tk.S(16));
                 Gfx.Wrap(g, guide.Key, Tk.FBody, Tk.T1, ix, y + Tk.S(18), tw, kh + Tk.S(2));
             }
             if (canRestart)

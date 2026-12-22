@@ -41,18 +41,18 @@ namespace TweakLedger.Core
             List<string[]> l = new List<string[]>();
             if (Aside != null)
                 l.Add(new[] { "Otras cuentas de este equipo podían cambiar los datos de TweakLedger.",
-                    "Ahora están en una carpeta nueva que solo puede cambiar un administrador, con lo que se ha reconocido de la anterior. La anterior queda en " +
-                    Aside + " y puedes borrarla cuando veas que tu Historial está completo." });
+                    Lang.F("Ahora están en una carpeta nueva que solo puede cambiar un administrador, con lo que se ha reconocido de la anterior. La anterior queda en " +
+                    "{0} y puedes borrarla cuando veas que tu Historial está completo.", Aside) });
             if (Outcome == LegacyOutcome.Separate)
-                l.Add(new[] { "Hay cambios hechos con " + AppInfo.LegacyName + " que no salen en este Historial.",
-                    "Para revertirlos, abre " + AppInfo.LegacyName + "." });
+                l.Add(new[] { Lang.F("Hay cambios hechos con {0} que no salen en este Historial.", AppInfo.LegacyName),
+                    Lang.F("Para revertirlos, abre {0}.", AppInfo.LegacyName) });
             if (Unreadable)
                 l.Add(new[] { "El Historial anterior no se ha podido leer.",
-                    "Lo que tenías aplicado sigue puesto, pero no se puede revertir desde aquí. El archivo está en " + Source + "." });
+                    Lang.F("Lo que tenías aplicado sigue puesto, pero no se puede revertir desde aquí. El archivo está en {0}.", Source) });
             if (Refused > 0)
-                l.Add(new[] { Refused == 1 ? "Un cambio del Historial anterior no se ha traído." : Refused + " cambios del Historial anterior no se han traído.",
-                    "No coinciden con nada que haga TweakLedger y cualquier programa pudo escribirlos, así que revertirlos no sería seguro. El motivo de cada uno está en la " +
-                    "página Registro, y todo sigue en " + Source + "." });
+                l.Add(new[] { Lang.N(Refused, "Un cambio del Historial anterior no se ha traído.", "{0} cambios del Historial anterior no se han traído."),
+                    Lang.F("No coinciden con nada que haga TweakLedger y cualquier programa pudo escribirlos, así que revertirlos no sería seguro. El motivo de cada uno está en " +
+                    "Historial, en la pestaña Registro técnico, y todo sigue en {0}.", Source) });
             return l;
         }
     }
@@ -96,8 +96,8 @@ namespace TweakLedger.Core
                 ProtectedFolder rules = ProtectedFolder.ForAdmins;
                 string why = Directory.Exists(AppInfo.DataDir) ? rules.WhyNotParent(AppInfo.DataDir) ?? rules.WhyNot(AppInfo.DataDir, Files, Logs) : null;
                 if (why != null)
-                    throw new IOException("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger (" + why + ").\n\n" +
-                        "Ábrelo como administrador (clic derecho > «Ejecutar como administrador») y la cambiará por una segura.");
+                    throw new IOException(Lang.F("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger ({0}).\n\n" +
+                        "Ábrelo como administrador (clic derecho > «Ejecutar como administrador») y la cambiará por una segura.", why));
                 AppInfo.DataReady = true;
                 return;
             }
@@ -124,8 +124,8 @@ namespace TweakLedger.Core
                 try { Result = Adopt(AppInfo.LegacyDataDir, AppInfo.FormerDataDir, AppInfo.DataDir, aside, whyNot); }
                 catch (Exception ex)
                 {
-                    throw new IOException("No se pudieron traer los datos que ya tenías: " + ex.Message + "\n\n" +
-                        "Sin ellos no sabría deshacer lo que ya tienes aplicado, así que no se abre. Siguen donde estaban.\n\nVuelve a abrirlo en un momento.", ex);
+                    throw new IOException(Lang.F("No se pudieron traer los datos que ya tenías: {0}\n\n" +
+                        "Sin ellos no sabría deshacer lo que ya tienes aplicado, así que no se abre. Siguen donde estaban.\n\nVuelve a abrirlo en un momento.", ex.Message), ex);
                 }
                 finally
                 {
@@ -162,9 +162,9 @@ namespace TweakLedger.Core
             catch (IOException ex) { above = ex.Message; }
             catch (UnauthorizedAccessException ex) { above = ex.Message; }
             if (above != null)
-                throw new IOException("TweakLedger guarda sus datos dentro de " + parent + ", y esa carpeta no es segura (" + above + ").\n\n" +
+                throw new IOException(Lang.F("TweakLedger guarda sus datos dentro de {0}, y esa carpeta no es segura ({1}).\n\n" +
                     "Lo que hubiera en ella se ejecutaría como administrador, así que TweakLedger no la usa ni se abre.\n\n" +
-                    "Cámbiale el nombre a esa carpeta y vuelve a abrirlo: creará una nueva.");
+                    "Cámbiale el nombre a esa carpeta y vuelve a abrirlo: creará una nueva.", parent, above));
 
             string aside = null, trouble = null;
             for (int attempt = 0; attempt < 10; attempt++)
@@ -183,10 +183,10 @@ namespace TweakLedger.Core
                 catch (IOException ex) { trouble = ex.Message; }
                 catch (UnauthorizedAccessException ex) { trouble = ex.Message; }
             }
-            if (lastReason == null) throw new IOException("No se pudo preparar la carpeta de datos de TweakLedger, " + dir + ": " + trouble);
-            throw new IOException("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger (" + lastReason + "), y Windows no deja apartarla" +
-                (trouble != null ? ": " + trouble : ".") + "\n\nLo que hay en ella se ejecutaría como administrador, así que TweakLedger no la usa ni se abre.\n\n" +
-                "Reinicia el equipo y vuelve a abrirlo. Si sigue igual, cambia el nombre de esta carpeta: " + dir);
+            if (lastReason == null) throw new IOException(Lang.F("No se pudo preparar la carpeta de datos de TweakLedger, {0}: {1}", dir, trouble));
+            throw new IOException(Lang.F("Otras cuentas de este equipo pueden cambiar la carpeta de datos de TweakLedger ({0}), y Windows no deja apartarla" +
+                "{1}\n\nLo que hay en ella se ejecutaría como administrador, así que TweakLedger no la usa ni se abre.\n\n" +
+                "Reinicia el equipo y vuelve a abrirlo. Si sigue igual, cambia el nombre de esta carpeta: {2}", lastReason, trouble != null ? Lang.F(": {0}", trouble) : ".", dir));
         }
 
         /// <summary>

@@ -183,8 +183,9 @@ namespace TweakLedger.Tweaks
             {
                 if (res.Seen.Count >= 8) break;
                 FrameStats st = Compute(g.Value);
-                res.Seen.Add(string.Format(CultureInfo.InvariantCulture, "{0} (pid {1}): {2} fotogramas{3}", nameOf(g.Key.Item1) ?? "proceso cerrado", g.Key.Item1,
-                    g.Value.Count, st != null ? ", " + st.Avg.ToString("0.0", CultureInfo.InvariantCulture) + " FPS de media" : ""));
+                res.Seen.Add(st == null ? Lang.F("{0} (pid {1}): {2} fotogramas", nameOf(g.Key.Item1) ?? "proceso cerrado", g.Key.Item1, g.Value.Count)
+                    : Lang.F("{0} (pid {1}): {2} fotogramas, {3} FPS de media", nameOf(g.Key.Item1) ?? "proceso cerrado", g.Key.Item1, g.Value.Count,
+                             st.Avg.ToString("0.0", CultureInfo.InvariantCulture)));
             }
 
             bool wasForeground;
@@ -198,7 +199,7 @@ namespace TweakLedger.Tweaks
             }
             FrameRun run = new FrameRun();
             run.When = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            run.Process = nameOf(chosen.Item1) ?? "proceso " + chosen.Item1.ToString(CultureInfo.InvariantCulture);
+            run.Process = nameOf(chosen.Item1) ?? "PID " + chosen.Item1.ToString(CultureInfo.InvariantCulture);
             run.Seconds = (int)Math.Round(elapsed);
             run.Frames = stats.Frames;
             run.Pauses = stats.Pauses;

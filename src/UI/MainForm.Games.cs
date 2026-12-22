@@ -65,14 +65,14 @@ namespace TweakLedger.UI
             catch (Exception ex)
             {
                 Logger.Error("Desinstalar {0}: {1}", def.Name, ex.ToString());
-                ShowResult(Tone.Warning, "No se pudo consultar cómo se desinstala " + def.Name + ".", false, false);
+                ShowResult(Tone.Warning, Lang.F("No se pudo consultar cómo se desinstala {0}.", def.Name), false, false);
                 return;
             }
             if (plan.Direct && GameRunning(def))
             {
                 DialogSpec open = new DialogSpec();
                 open.Kind = DialogKind.Info;
-                open.Title = def.Name + " está abierto";
+                open.Title = Lang.F("{0} está abierto", def.Name);
                 open.Body = "Ciérralo y vuelve a elegir Desinstalar.";
                 open.Cancel = "Entendido";
                 Ask(open);
@@ -95,28 +95,28 @@ namespace TweakLedger.UI
         {
             GameDef def = g.Def;
             DialogSpec d = new DialogSpec();
-            d.Title = "Desinstalar " + def.Name;
+            d.Title = Lang.F("Desinstalar {0}", def.Name);
             if (plan.Direct)
             {
                 bool steam = plan.Via == "Steam";
                 d.Kind = DialogKind.Danger;
                 // No se promete una segunda confirmación: Windows pregunta antes de abrir un desinstalador desde «Aplicaciones
                 // instaladas», y por eso algunos no vuelven a preguntar. Aquí esa pregunta es este diálogo.
-                d.Body = (steam
-                    ? "Se abrirá Steam con su ventana para desinstalar " + def.Name + ", y será Steam quien borre el juego."
-                    : "Se abrirá " + plan.Via + ", el mismo que abre «Aplicaciones instaladas» de Windows, y será él quien borre el juego.")
-                    + " Lo habitual es que pida confirmación antes de empezar, pero no todos lo hacen: continúa solo si quieres desinstalar " + def.Name + "."
-                    + " TweakLedger no borra ningún archivo del juego.";
+                d.Body = Lang.Text(steam
+                        ? Lang.F("Se abrirá Steam con su ventana para desinstalar {0}, y será Steam quien borre el juego.", def.Name)
+                        : Lang.F("Se abrirá {0}, el mismo que abre «Aplicaciones instaladas» de Windows, y será él quien borre el juego.", plan.Via),
+                    Lang.F("Lo habitual es que pida confirmación antes de empezar, pero no todos lo hacen: continúa solo si quieres desinstalar {0}.", def.Name),
+                    "TweakLedger no borra ningún archivo del juego.");
                 d.Action = steam ? "Abrir Steam" : "Abrir desinstalador";
                 d.CanAct = () => !GameRunning(def);     // si el juego se abre con el diálogo delante, el botón se desactiva
             }
             else
             {
                 d.Kind = DialogKind.Standard;
-                System.Text.StringBuilder body = new System.Text.StringBuilder(plan.Why);
-                if (plan.Steps.Length > 0) body.Append("\n");
-                for (int i = 0; i < plan.Steps.Length; i++) body.Append("\n").Append(i + 1).Append(". ").Append(plan.Steps[i]);
-                d.Body = body.ToString();
+                List<string> body = new List<string> { plan.Why };
+                if (plan.Steps.Length > 0) body.Add("");
+                for (int i = 0; i < plan.Steps.Length; i++) body.Add(Lang.F("{0}. {1}", i + 1, plan.Steps[i]));
+                d.Body = Lang.Join("\n", body);
                 d.Action = plan.OpenText;
                 if (d.Action == null) d.Cancel = "Cerrar";
             }
@@ -129,8 +129,8 @@ namespace TweakLedger.UI
             }
             else if (ours > 0)
             {
-                d.Note(Copy.N(ours, "TweakLedger hizo {0} cambio para este juego.", "TweakLedger hizo {0} cambios para este juego.") +
-                       " Para revertirlos, abre TweakLedger como administrador y ve a Historial.");
+                d.Note(Lang.Text(Copy.N(ours, "TweakLedger hizo {0} cambio para este juego.", "TweakLedger hizo {0} cambios para este juego."),
+                                 "Para revertirlos, abre TweakLedger como administrador y ve a Historial."));
             }
             return d;
         }
@@ -148,7 +148,7 @@ namespace TweakLedger.UI
             {
                 if (ok) { StartUninstall(g, plan); return; }
                 // Lo que falló queda en los detalles del resultado. No se abre el desinstalador con cambios a medio revertir.
-                ShowResult(Tone.Warning, "No se abrió el desinstalador de " + g.Def.Name + ": antes hay que revertir sus cambios.", true, false);
+                ShowResult(Tone.Warning, Lang.F("No se abrió el desinstalador de {0}: antes hay que revertir sus cambios.", g.Def.Name), true, false);
             });
         }
 
@@ -162,7 +162,7 @@ namespace TweakLedger.UI
             // El juego pudo abrirse después de la primera comprobación, mientras se revertían sus cambios.
             if (plan.Direct && GameRunning(def))
             {
-                ShowResult(Tone.Warning, def.Name + " está abierto: ciérralo y vuelve a elegir Desinstalar.", false, false);
+                ShowResult(Tone.Warning, Lang.F("{0} está abierto: ciérralo y vuelve a elegir Desinstalar.", def.Name), false, false);
                 return;
             }
             string what = plan.Direct ? plan.Via : (plan.Via == "Windows" ? "Aplicaciones de Windows" : plan.Via);
@@ -174,23 +174,18 @@ namespace TweakLedger.UI
                 if (error != null)
                 {
                     Logger.Warn("Desinstalar {0}: no se pudo abrir {1}: {2}", def.Name, file, error);
-                    string title = "No se pudo abrir " + what + ".";
+                    string title = Lang.F("No se pudo abrir {0}.", what);
                     List<string[]> lines = new List<string[]>();
-                    lines.Add(new[] { "error", Up(what), Copy.Reason(error) });
-                    lines.Add(new[] { "info", "Qué puedes hacer", "Desinstala " + def.Name + " desde Configuración de Windows > Aplicaciones, o desde el lanzador con el que lo instalaste." });
+                    lines.Add(new[] { "error", Lang.Up(what), Copy.Reason(error) });
+                    lines.Add(new[] { "info", "Qué puedes hacer", Lang.F("Desinstala {0} desde Configuración de Windows > Aplicaciones, o desde el lanzador con el que lo instalaste.", def.Name) });
                     SetDetails(title, lines);
                     ShowResult(Tone.Warning, title, true, false);
                     return;
                 }
-                ToastMsg("Se abrió " + what + ". Sigue ahí los pasos para desinstalar " + def.Name + ".");
+                ToastMsg(Lang.F("Se abrió {0}. Sigue ahí los pasos para desinstalar {1}.", what, def.Name));
                 // Solo se vigila una carpeta que existe: sin ella, la primera comprobación ya daría el juego por desinstalado.
                 if (g.InstallDir != null) WatchUninstall(def, g.ExePath);
             });
-        }
-
-        private static string Up(string s)
-        {
-            return string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
         }
 
         // ------------------------------------------------------------------ vigilar que el juego desaparezca
@@ -260,7 +255,7 @@ namespace TweakLedger.UI
                         Logger.Info("{0} ya no está instalado", d.Name);
                     }
                     if (uninstalls.Count == 0) StopUninstallWatch();
-                    ToastMsg(gone.Count == 1 ? gone[0].Name + " se desinstaló" : gone.Count + " juegos se desinstalaron");
+                    ToastMsg(gone.Count == 1 ? Lang.F("{0} se desinstaló", gone[0].Name) : Lang.F("{0} juegos se desinstalaron", gone.Count));
                     StartAnalysis();
                 });
             }

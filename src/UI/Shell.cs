@@ -28,9 +28,14 @@ namespace TweakLedger.UI
         public event Action<string> Navigate;
         public event EventHandler RestartClicked;
 
+        /// <summary>El globo del pie, que abre el menú de idiomas. Está siempre a la vista: nadie se queda en un idioma que no entiende.</summary>
+        public readonly FIconButton Globe = new FIconButton(Tk.IcGlobe, Tk.IconM, "Idioma (Language)");
+
         public Sidebar()
         {
             BackColor = Tk.Base;
+            Globe.BackColor = Tk.Base;
+            Controls.Add(Globe);
             SetStyle(ControlStyles.Selectable, true);
             SetStyle(ControlStyles.StandardDoubleClick, false);
             TabStop = true;
@@ -98,6 +103,13 @@ namespace TweakLedger.UI
         private float IndicatorY(int i) { return Tk.S(items[i].Top) + Tk.S(9); }
 
         private Rectangle PillRect { get { return new Rectangle(Tk.S(16), Height - Tk.S(68), Tk.S(176), Tk.S(28)); } }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            int s = Tk.S(Tk.BtnS);
+            Globe.Place(Tk.S(192) - s, Height - Tk.S(24) - s / 2, s, s);
+        }
 
         protected override void Render(Graphics g)
         {

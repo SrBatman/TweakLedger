@@ -179,13 +179,13 @@ namespace TweakLedger.Tweaks
             ShellResult d = Shell.Run(Shell.Sys("Dism.exe"), "/Online /Cleanup-Image /RestoreHealth", 3600000, cancel);
             Logger.Info("DISM RestoreHealth: código {0}", d.ExitCode);
             if (d.ExitCode == Shell.Cancelled) { lines.Add("Detenido durante la comprobación de la imagen de Windows (DISM)."); return false; }
-            lines.Add(d.ExitCode == 0 ? "DISM: la imagen de Windows está bien o se reparó." : "DISM terminó con el código " + d.ExitCode + ".");
+            lines.Add(d.ExitCode == 0 ? "DISM: la imagen de Windows está bien o se reparó." : Lang.F("DISM terminó con el código {0}.", d.ExitCode));
 
             if (progress != null) progress("Comprobando los archivos del sistema (SFC)… Puede tardar 10 minutos o más.");
             ShellResult s = Shell.Run(Shell.Sys("sfc.exe"), "/scannow", 3600000, cancel);
             Logger.Info("SFC scannow: código {0}", s.ExitCode);
             if (s.ExitCode == Shell.Cancelled) { lines.Add("Detenido durante la comprobación de archivos (SFC)."); return false; }
-            lines.Add(s.ExitCode == 0 ? "SFC: terminó sin errores pendientes." : "SFC terminó con el código " + s.ExitCode + ". El detalle está en C:\\Windows\\Logs\\CBS\\CBS.log.");
+            lines.Add(s.ExitCode == 0 ? "SFC: terminó sin errores pendientes." : Lang.F("SFC terminó con el código {0}. El detalle está en C:\\Windows\\Logs\\CBS\\CBS.log.", s.ExitCode));
             return d.ExitCode == 0 && s.ExitCode == 0;
         }
 
@@ -194,7 +194,7 @@ namespace TweakLedger.Tweaks
         {
             ShellResult w = Shell.Run(Shell.Sys("netsh.exe"), "winsock reset", 60000);
             Logger.Info("netsh winsock reset: código {0}", w.ExitCode);
-            lines.Add(w.Ok ? "Winsock restablecido." : "No se pudo restablecer Winsock (código " + w.ExitCode + ").");
+            lines.Add(w.Ok ? "Winsock restablecido." : Lang.F("No se pudo restablecer Winsock (código {0}).", w.ExitCode));
 
             // "int ip reset" suele devolver 1 por una clave protegida aunque el resto se restablece: se informa, no se da por fallo.
             ShellResult i = Shell.Run(Shell.Sys("netsh.exe"), "int ip reset", 60000);

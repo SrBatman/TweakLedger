@@ -22,46 +22,45 @@ namespace TweakLedger
                 CatalogEnv env = CatalogEnv.Detect();
                 List<Tweak> tweaks = Catalog.Build(env);
                 GameProfiles.Invalidate();
-                sb.AppendLine("TweakLedger " + AppInfo.Version + " · juegos detectados (solo lectura) · " + Fmt.Now());
+                sb.AppendLine(Lang.Say("TweakLedger {0} · juegos detectados (solo lectura) · {1}", AppInfo.Version, Fmt.Now()));
                 sb.AppendLine();
-                sb.AppendLine("Bibliotecas de Steam: " + (env.Library.SteamLibraries().Count == 0 ? "ninguna" : string.Join(" | ", env.Library.SteamLibraries().ToArray())));
-                sb.AppendLine("Juegos de Epic:       " + (env.Library.EpicDirs.Count == 0 ? "ninguno" : string.Join(" | ", env.Library.EpicDirs.ToArray())));
-                sb.AppendLine("Documentos:           " + env.Library.Documents);
-                sb.AppendLine("Partidas guardadas:   " + env.Library.SavedGames);
+                sb.AppendLine(Fmt.Row("Bibliotecas de Steam:", env.Library.SteamLibraries().Count == 0 ? "ninguna" : string.Join(" | ", env.Library.SteamLibraries().ToArray()), 22));
+                sb.AppendLine(Fmt.Row("Juegos de Epic:", env.Library.EpicDirs.Count == 0 ? "ninguno" : string.Join(" | ", env.Library.EpicDirs.ToArray()), 22));
+                sb.AppendLine(Fmt.Row("Documentos:", env.Library.Documents, 22));
+                sb.AppendLine(Fmt.Row("Partidas guardadas:", env.Library.SavedGames, 22));
                 sb.AppendLine();
                 foreach (GameInfo g in env.Games)
                 {
                     GameDef d = g.Def;
-                    sb.AppendLine("== " + d.Name + " ==  " + (g.Installed ? "instalado" : "no encontrado"));
-                    sb.AppendLine("  Procesos:           " + string.Join(", ", d.Exes));
+                    sb.AppendLine("== " + d.Name + " ==  " + Lang.T(g.Installed ? "instalado" : "no encontrado"));
+                    sb.AppendLine("  " + Fmt.Row("Procesos:", string.Join(", ", d.Exes), 20));
                     if (g.Installed)
                     {
-                        sb.AppendLine("  Carpeta:            " + (g.InstallDir ?? "no localizada (se reconoce por su archivo de ajustes)"));
-                        sb.AppendLine("  Ejecutables:        " + (g.ExePaths.Count == 0 ? "no localizados" : string.Join(" | ", g.ExePaths.ToArray())));
+                        sb.AppendLine("  " + Fmt.Row("Carpeta:", g.InstallDir ?? "no localizada (se reconoce por su archivo de ajustes)", 20));
+                        sb.AppendLine("  " + Fmt.Row("Ejecutables:", g.ExePaths.Count == 0 ? "no localizados" : string.Join(" | ", g.ExePaths.ToArray()), 20));
                         GameArtFile art = GameArt.Find(g, env.Library);
-                        sb.AppendLine("  Imagen:             " + (art.Kind == ArtKind.None ? "ninguna (su tarjeta muestra el símbolo de Juegos)"
-                            : (art.Kind == ArtKind.Poster ? "carátula · " : "icono · ") + art.Path));
-                        sb.AppendLine("  Para desinstalar:   " + UninstallText(g, env.Library));
+                        sb.AppendLine("  " + Fmt.Row("Imagen:", art.Kind == ArtKind.None ? "ninguna (su tarjeta muestra el símbolo de Juegos)"
+                            : Lang.F(art.Kind == ArtKind.Poster ? "carátula · {0}" : "icono · {0}", art.Path), 20));
+                        sb.AppendLine("  " + Fmt.Row("Para desinstalar:", UninstallText(g, env.Library), 20));
                     }
-                    if (d.FindConfig != null) sb.AppendLine("  Archivo de ajustes: " + (g.ConfigFile ?? "no encontrado"));
-                    if (d.Settings.Length == 0 && !string.IsNullOrEmpty(d.ConfigWhyNot)) sb.AppendLine("  TweakLedger no edita su archivo: " + d.ConfigWhyNot);
+                    if (d.FindConfig != null) sb.AppendLine("  " + Fmt.Row("Archivo de ajustes:", g.ConfigFile ?? "no encontrado", 20));
+                    if (d.Settings.Length == 0 && !string.IsNullOrEmpty(d.ConfigWhyNot)) sb.AppendLine("  " + Lang.Say("TweakLedger no edita su archivo: {0}", d.ConfigWhyNot));
                     foreach (Tweak t in tweaks)
                     {
                         if (t.Game != d.Key) continue;
                         TweakState st = t.SafeCheck();
-                        sb.AppendLine(string.Format("  [{0,-11}] {1} ({2}){3}", Tweak.StateText(st), t.Name, t.Id,
-                            st == TweakState.NotAvailable ? "  -> " + t.UnavailableReason() : ""));
+                        sb.AppendLine("  [" + Fmt.Fill(Lang.T(Tweak.StateText(st)), 11) + "] " + Lang.T(t.Name) + " (" + t.Id + ")" + Why(t, st));
                         if (st == TweakState.NotAvailable || t.Preview == null) continue;
                         List<string[]> rows = null;
-                        try { rows = t.Preview(); } catch (Exception ex) { sb.AppendLine("      (no se pudo leer: " + ex.Message + ")"); }
+                        try { rows = t.Preview(); } catch (Exception ex) { sb.AppendLine("      " + Lang.Say("(no se pudo leer: {0})", ex.Message)); }
                         if (rows == null) continue;
                         foreach (string[] r in rows)
-                            sb.AppendLine(string.Format("      {0,-28} {1}{2}", r[0], r[1], r[2] == null ? "  (ya está así)" : "  ->  " + r[2]));
+                            sb.AppendLine("      " + Fmt.Fill(Lang.T(r[0]), 28) + " " + Lang.T(r[1]) + (r[2] == null ? "  " + Lang.T("(ya está así)") : "  ->  " + Lang.T(r[2])));
                     }
                     if (d.MenuGuide.Length > 0)
                     {
-                        sb.AppendLine("  En el menú del juego:");
-                        foreach (string line in d.MenuGuide) sb.AppendLine("      - " + line);
+                        sb.AppendLine("  " + Lang.T("En el menú del juego:"));
+                        foreach (string line in d.MenuGuide) sb.AppendLine("      - " + Lang.T(line));
                     }
                     sb.AppendLine();
                 }
@@ -81,10 +80,11 @@ namespace TweakLedger
             try
             {
                 UninstallPlan p = GameUninstall.Plan(g, lib);
-                if (p.Direct) return p.Via + " · " + p.File + (p.Args.Length > 0 ? " " + p.Args : "");
-                return p.Via + ": no hay desinstalador que abrir, se explican los pasos" + (p.OpenTarget != null ? " y se ofrece abrir " + p.OpenTarget : "");
+                if (p.Direct) return Lang.F("{0} · {1}", p.Via, p.File + (p.Args.Length > 0 ? " " + p.Args : ""));
+                return p.OpenTarget == null ? Lang.F("{0}: no hay desinstalador que abrir, se explican los pasos", p.Via)
+                                            : Lang.F("{0}: no hay desinstalador que abrir, se explican los pasos y se ofrece abrir {1}", p.Via, p.OpenTarget);
             }
-            catch (Exception ex) { return "no se pudo consultar (" + ex.Message + ")"; }
+            catch (Exception ex) { return Lang.F("no se pudo consultar ({0})", ex.Message); }
         }
 
         // ------------------------------------------------------------------ autoprueba
@@ -278,7 +278,6 @@ namespace TweakLedger
             // 4. Prioridad de CPU con varios ejecutables: solo lectura del estado.
             Tweak prio = Catalog.GamePriority("selftest-prio", "Juego de prueba", new[] { "tweakledger-selftest-a.exe", "tweakledger-selftest-b.exe" }, true, Risk.Moderado, "");
             T.Check("Prioridad: sin aplicar en ejecutables inventados", prio.SafeCheck() == TweakState.NotApplied, prio.SafeCheck().ToString());
-            T.Check("Nombres unidos", Catalog.JoinNames(new[] { "A" }) == "A" && Catalog.JoinNames(new[] { "A", "B" }) == "A y B" && Catalog.JoinNames(new[] { "A", "B", "C" }) == "A, B y C", null);
 
             // 5. Perfiles de NVIDIA: solo lectura, y solo si hay driver.
             if (NvApi.DriverPresent)

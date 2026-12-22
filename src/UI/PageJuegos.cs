@@ -370,7 +370,7 @@ namespace TweakLedger.UI
             GameLibrary.RememberGone(key, true);
             if (selected == key) BackToGrid();
             App.StartAnalysis();
-            App.ToastMsg(g.Def.Name + " ya no aparece en Juegos", "Deshacer", () =>
+            App.ToastMsg(Lang.F("{0} ya no aparece en Juegos", g.Def.Name), "Deshacer", () =>
             {
                 GameLibrary.RememberGone(key, false);
                 App.StartAnalysis();
@@ -455,10 +455,7 @@ namespace TweakLedger.UI
             int n = on + off;
             if (n > 0)
             {
-                string detail = "";
-                if (on > 0) detail += " · " + on + " por activar";
-                if (off > 0) detail += " · " + off + " por revertir";
-                Bar.SetText(Copy.N(n, "{0} cambio pendiente", "{0} cambios pendientes"), detail);
+                Bar.SetText(Copy.N(n, "{0} cambio pendiente", "{0} cambios pendientes"), TweakRows.StagedDetail(on, off));
             }
             ShowBar(n > 0);
         }
@@ -549,7 +546,7 @@ namespace TweakLedger.UI
                 rows.Add(more);
                 if (open) foreach (GameInfo g in missing) rows.Add(MissingRow(g));
             }
-            rows.Add(Row.Foot(FootText + " Las carátulas salen de archivos que ya están en tu disco: TweakLedger no descarga imágenes."));
+            rows.Add(Row.Foot(Lang.Text(FootText, "Las carátulas salen de archivos que ya están en tu disco: TweakLedger no descarga imágenes.")));
         }
 
         private Row MissingRow(GameInfo g)
@@ -598,7 +595,7 @@ namespace TweakLedger.UI
                     string caption;
                     if (staged > 0) caption = Copy.N(staged, "{0} cambio pendiente", "{0} cambios pendientes");
                     else if (available == 0) caption = info.Installed ? "Sin ajustes disponibles" : "No instalado";
-                    else caption = active + " de " + available + (available == 1 ? " activo" : " activos");
+                    else caption = TweakRows.ActiveOf(active, available);
                     Gfx.Left(g, caption, Tk.FCap, staged > 0 ? Tk.AccentText : Tk.T3, cover.X, title.Bottom, k.CardW, Tk.S(Tk.CoverCaptionH));
                 }
                 // Las zonas se registran aunque la tarjeta no se vea todavía: el teclado puede llevar el foco hasta ella.
@@ -724,7 +721,7 @@ namespace TweakLedger.UI
             y += nameH + gap;
 
             string dir = info.RootDir ?? info.InstallDir, where;
-            if (dir != null) where = "Instalado en " + dir;
+            if (dir != null) where = Lang.F("Instalado en {0}", dir);
             else if (info.Installed) where = "Reconocido por su archivo de ajustes: no se encontró su carpeta de instalación.";
             else where = "No está instalado en este equipo.";
             Gfx.Left(g, where, Tk.FBody, Tk.T3, x, y, wide, lineH);
@@ -732,7 +729,7 @@ namespace TweakLedger.UI
 
             int active, available, staged;
             Count(d, out active, out available, out staged);
-            string status = available == 0 ? "Sin ajustes disponibles" : active + " de " + available + (available == 1 ? " ajuste activo" : " ajustes activos");
+            string status = available == 0 ? "Sin ajustes disponibles" : Lang.N(available, "{0} de {1} ajuste activo", "{0} de {1} ajustes activos", active, available);
             int sw = Gfx.W(status, Tk.FBody);
             Gfx.Left(g, status, Tk.FBody, Tk.T2, x, y, wide, lineH);
             if (staged > 0)
@@ -776,8 +773,8 @@ namespace TweakLedger.UI
             try { if (!string.IsNullOrEmpty(g.ConfigFile)) file = System.IO.Path.GetFileName(g.ConfigFile); }
             catch (ArgumentException) { }
             t.Caption = string.IsNullOrEmpty(file)
-                ? "Leído ahora del archivo donde " + d.Name + " guarda sus ajustes."
-                : "Leído ahora de " + file + ", el archivo donde " + d.Name + " guarda sus ajustes.";
+                ? Lang.F("Leído ahora del archivo donde {0} guarda sus ajustes.", d.Name)
+                : Lang.F("Leído ahora de {0}, el archivo donde {1} guarda sus ajustes.", file, d.Name);
             nowTable = t;
             return nowTable;
         }
@@ -788,9 +785,14 @@ namespace TweakLedger.UI
             if (nvKey != d.Key || !ReferenceEquals(nvStamp, App.States)) LoadNv(d);
             GameProfiles.NvView v = nvView;
             if (v == null) return MessageRow("nv-view", "Leyendo el perfil del driver…", true);
-            if (v.Error != null) return MessageRow("nv-view", "No se pudo leer el perfil del driver de NVIDIA: " + v.Error.TrimEnd('.') + ".", false);
+            if (v.Error != null)
+            {
+                // El motivo puede ser una frase entera (con su punto) o lo que devolvió una función del driver (sin él).
+                string why = v.Error.EndsWith(".", StringComparison.Ordinal) ? v.Error : Lang.F("{0}.", v.Error);
+                return MessageRow("nv-view", Lang.F("No se pudo leer el perfil del driver de NVIDIA: {0}", why), false);
+            }
             if (v.Profile == null || v.Rows.Count == 0)
-                return MessageRow("nv-view", "El driver de NVIDIA no trae un perfil para " + d.Name + ": con este juego rige su configuración global.", false);
+                return MessageRow("nv-view", Lang.F("El driver de NVIDIA no trae un perfil para {0}: con este juego rige su configuración global.", d.Name), false);
             Table t = new Table();
             t.Head = new[] { "Ajuste del driver", "Valor para este juego", "De dónde sale" };
             foreach (string[] p in v.Rows)
@@ -799,7 +801,7 @@ namespace TweakLedger.UI
                 t.Body.Add(p);
                 t.Quiet.Add(true);
             }
-            t.Caption = "Perfil del driver: " + v.Profile + ". Es el mismo que ves en el Panel de control de NVIDIA, en «Configuración de programa».";
+            t.Caption = Lang.F("Perfil del driver: {0}. Es el mismo que ves en el Panel de control de NVIDIA, en «Configuración de programa».", v.Profile);
             return TableRow("nv-view", t);
         }
 

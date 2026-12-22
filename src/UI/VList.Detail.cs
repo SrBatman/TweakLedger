@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using TweakLedger.Core;
 
 namespace TweakLedger.UI
 {
@@ -16,12 +17,17 @@ namespace TweakLedger.UI
             if (r.Details != null)
             {
                 int echo = -1;   // -1 sin calcular, 0 la segunda línea sale recortada, 1 cabe entera
+                // La columna de los nombres es la de siempre, o más ancha si alguno no cabe (hay idiomas más largos).
+                int kw = Tk.S(Tk.DetailKeyW);
+                foreach (Detail d in r.Details) if (d.Kind == DKind.KeyValue) kw = Math.Max(kw, Gfx.W(d.A, Tk.FCap) + Tk.S(8));
+                kw = Math.Min(kw, w / 3);
                 foreach (Detail d in r.Details)
                 {
-                    // El párrafo que repite la segunda línea de la fila solo hace falta cuando esa línea sale recortada.
+                    // El párrafo que repite la segunda línea de la fila solo hace falta cuando esa línea sale recortada, o cuando la
+                    // traducción dice en dos frases lo que en español es una: la fila enseña solo la primera.
                     if (d.Echo)
                     {
-                        if (echo < 0) echo = SubFits(r) ? 1 : 0;
+                        if (echo < 0) echo = Lang.T(d.A) == Lang.T(r.Sub) && SubFits(r) ? 1 : 0;
                         if (echo == 1) continue;
                     }
                     if (any) y += Tk.S(prev == DKind.Heading ? 4 : (d.Kind == DKind.Step && prev == DKind.Step ? 6 : Tk.DetailGap));
@@ -55,12 +61,11 @@ namespace TweakLedger.UI
                             break;
                         case DKind.KeyValue:
                             {
-                                int kw = Tk.S(Tk.DetailKeyW);
-                                List<string> lines = Gfx.MonoWrap(d.B, w - kw);
+                                List<string> lines = Gfx.MonoWrap(Lang.T(d.B), w - kw);
                                 if (g != null)
                                 {
                                     Gfx.Left(g, d.A, Tk.FCap, Tk.T3, x, y, kw - Tk.S(6), line);
-                                    for (int k = 0; k < lines.Count; k++) Gfx.Left(g, lines[k], Tk.FMono, Tk.T2, x + kw, y + k * line, w - kw + Tk.S(4), line);
+                                    for (int k = 0; k < lines.Count; k++) Gfx.Raw(g, lines[k], Tk.FMono, Tk.T2, x + kw, y + k * line, w - kw + Tk.S(4), line);
                                 }
                                 y += Math.Max(1, lines.Count) * line;
                                 break;

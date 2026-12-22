@@ -166,7 +166,7 @@ namespace TweakLedger.UI
             string err = StartupManager.SetEnabled(it, enabled);
             if (err != null)
             {
-                errors[rowId] = "No se pudo cambiar: " + Copy.Reason(err);
+                errors[rowId] = Lang.F("No se pudo cambiar: {0}", Copy.Reason(err));
                 Logger.Warn("Arranque: {0}: {1}", it.Name, err);
                 return false;
             }
@@ -181,7 +181,7 @@ namespace TweakLedger.UI
             bool want = r.On;
             if (!SetProgram(it, want, r.Id)) { Rebuild(); return; }
             string name = Copy.StartupName(it);
-            App.ToastMsg(want ? name + " vuelve a arrancar con Windows" : name + " ya no arranca con Windows", "Deshacer", () =>
+            App.ToastMsg(want ? Lang.F("{0} vuelve a arrancar con Windows", name) : Lang.F("{0} ya no arranca con Windows", name), "Deshacer", () =>
             {
                 SetProgram(it, !want, RowKey(it));
                 Rebuild();
@@ -299,7 +299,7 @@ namespace TweakLedger.UI
                 if (error != null) err = error.Message;
                 if (err != null)
                 {
-                    errors[id] = "No se pudo cambiar: " + Copy.Reason(err);
+                    errors[id] = Lang.F("No se pudo cambiar: {0}", Copy.Reason(err));
                     Logger.Warn("Servicio {0}: {1}", s.Name, err);
                 }
                 else
@@ -307,9 +307,9 @@ namespace TweakLedger.UI
                     errors.Remove(id);
                     // Pasar a manual no para lo que ya está en marcha: si sigue en ejecución, el aviso ofrece detenerlo.
                     if (offerUndo && manual && s.Running)
-                        App.ToastMsg(name + " pasa a manual y sigue en marcha", "Detener ahora", () => RunService(s, true));
+                        App.ToastMsg(Lang.F("{0} pasa a manual y sigue en marcha", name), "Detener ahora", () => RunService(s, true));
                     else if (offerUndo)
-                        App.ToastMsg(manual ? name + " pasa a inicio manual" : name + " vuelve a inicio automático", "Deshacer", () => SetService(s, !manual, false));
+                        App.ToastMsg(manual ? Lang.F("{0} pasa a inicio manual", name) : Lang.F("{0} vuelve a inicio automático", name), "Deshacer", () => SetService(s, !manual, false));
                 }
                 App.NotifyData();
             });
@@ -330,17 +330,17 @@ namespace TweakLedger.UI
             App.RunRead("servicio " + s.Name, () => { err = stop ? StartupManager.StopService(s) : StartupManager.StartService(s); }, error =>
             {
                 working.Remove(id);
-                if (error != null) err = "Windows rechazó la orden: " + error.Message;
+                if (error != null) err = Lang.F("Windows rechazó la orden: {0}", error.Message);
                 if (err != null)
                 {
-                    errors[id] = (stop ? "No se pudo detener. " : "No se pudo iniciar. ") + err;
+                    errors[id] = Lang.Text(stop ? "No se pudo detener." : "No se pudo iniciar.", err);
                     Logger.Warn("Servicio {0}: {1}", s.Name, err);
                 }
                 else
                 {
                     errors.Remove(id);
-                    if (stop) App.ToastMsg(s.Start == 2 ? name + " detenido hasta el próximo arranque" : name + " detenido", "Iniciar", () => RunService(s, false));
-                    else App.ToastMsg(name + " iniciado");
+                    if (stop) App.ToastMsg(Lang.F(s.Start == 2 ? "{0} detenido hasta el próximo arranque" : "{0} detenido", name), "Iniciar", () => RunService(s, false));
+                    else App.ToastMsg(Lang.F("{0} iniciado", name));
                 }
                 App.NotifyData();
             });
@@ -373,7 +373,7 @@ namespace TweakLedger.UI
             {
                 d.Add(Detail.KeyValue("Servicio", s.Name));
                 d.Add(Detail.KeyValue("Ruta", s.Path));
-                d.Add(Detail.KeyValue("Inicio", Services.Describe(s.Start, s.Delayed)));
+                d.Add(Detail.KeyValue("Arranque", Services.Describe(s.Start, s.Delayed)));
                 d.Add(Detail.KeyValue("Estado", s.Running ? (s.Start == 3 ? "En ejecución hasta que lo detengas o reinicies" : "En ejecución") : "Detenido"));
                 // Automático / Manual decide cómo arranca; esto lo para o lo inicia en el momento.
                 if (App.CanChange && !s.Locked && !Copy.IsOfficeService(s) && !working.Contains("svc-" + s.Name))

@@ -725,8 +725,8 @@ namespace TweakLedger
                 EquipText.HotSession(nearSes) == "La gráfica llegó a 85 °C jugando a Juego de prueba: se quedó a un paso de su límite (87 °C).", EquipText.HotSession(nearSes));
             List<string> three = new List<string>(new[] { "a", "b", "c" });
             T.Check("Textos: listas, tamaños y ventilador",
-                EquipText.Join(three) == "a, b y c" && EquipText.Join(three.GetRange(0, 2)) == "a y b" && EquipText.Join(three.GetRange(0, 1)) == "a" &&
-                EquipText.Join(null) == "" && EquipText.Mb(256) == "256 MB" && EquipText.Mb(8192) == "8 GB" && EquipText.Fan(0) == "parado" &&
+                Lang.And(three) == "a, b y c" && Lang.And(three.GetRange(0, 2)) == "a y b" && Lang.And(three.GetRange(0, 1)) == "a" &&
+                Lang.And(three.GetRange(0, 0)) == "" && EquipText.Mb(256) == "256 MB" && EquipText.Mb(8192) == "8 GB" && EquipText.Fan(0) == "parado" &&
                 EquipText.Fan(1450) == (1450).ToString("N0", CultureInfo.CurrentCulture) + " rpm", EquipText.Fan(1450));
 
             // Atajo «Reiniciar y entrar en la BIOS»: solo se comprueba el comando que se prepararía. Aquí no se ejecuta nunca.

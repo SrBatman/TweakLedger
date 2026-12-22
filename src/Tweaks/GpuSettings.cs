@@ -97,15 +97,15 @@ namespace TweakLedger.Tweaks
             if (!NvApi.DriverPresent) return "el driver de NVIDIA no está instalado";
             double v = g.NvVersion;
             if (minDriver > 0 && v > 0 && v < minDriver)
-                return "tu driver NVIDIA es el " + Ver(v) + " y este ajuste existe desde el " + Ver(minDriver) + ": actualiza el driver";
+                return Lang.F("tu driver NVIDIA es el {0} y este ajuste existe desde el {1}: actualiza el driver", Ver(v), Ver(minDriver));
             for (int i = 0; i + 1 < idValue.Length; i += 2)
             {
                 NvSetting s = NvFind(idValue[i]);
                 if (s == null || !s.Documented) continue;   // un ajuste sin documentar no aparece en la tabla del driver: manda la versión
                 NvApi.SettingInfo info = NvApi.Describe(s.Id);
                 if (!info.Queried) continue;                // el driver no permite preguntar: no se puede saber más
-                string drv = v > 0 ? "tu driver NVIDIA (" + Ver(v) + ")" : "tu driver NVIDIA";
-                if (!info.Known) return drv + " no tiene el ajuste '" + s.Name + "': actualiza el driver";
+                string drv = v > 0 ? Lang.F("tu driver NVIDIA ({0})", Ver(v)) : "tu driver NVIDIA";
+                if (!info.Known) return Lang.F("{0} no tiene el ajuste '{1}': actualiza el driver", drv, s.Name);
                 if (info.Values.Count == 0) continue;
                 uint want = idValue[i + 1];
                 bool ok;
@@ -116,7 +116,7 @@ namespace TweakLedger.Tweaks
                     ok = want >= lo && want <= hi;
                 }
                 else ok = info.Values.Contains(want);
-                if (!ok) return drv + " no admite ese valor en '" + s.Name + "'";
+                if (!ok) return Lang.F("{0} no admite ese valor en '{1}'", drv, s.Name);
             }
             return null;
         }
@@ -130,18 +130,19 @@ namespace TweakLedger.Tweaks
         public static string Report(HardwareInfo hw)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("TweakLedger " + AppInfo.Version + " - informe de gráficos (solo lectura)");
-            sb.AppendLine("Windows " + (hw.Windows11 ? "11" : "10") + " " + hw.DisplayVersion + " (build " + hw.OsBuild.ToString(CultureInfo.InvariantCulture) + "), " +
-                          (hw.IsLaptop ? "portátil" : "sobremesa"));
+            sb.AppendLine(Lang.Say("TweakLedger {0} - informe de gráficos (solo lectura)", AppInfo.Version));
+            sb.AppendLine(Lang.Say(hw.IsLaptop ? "Windows {0} {1} (build {2}), portátil" : "Windows {0} {1} (build {2}), sobremesa",
+                hw.Windows11 ? "11" : "10", hw.DisplayVersion, hw.OsBuild.ToString(CultureInfo.InvariantCulture)));
             sb.AppendLine();
             foreach (GpuInfo g in hw.Gpus)
             {
-                sb.AppendLine("Gráfica: " + g.Name);
-                sb.AppendLine("  Fabricante: " + g.Vendor + (g.Integrated ? " (integrada)" : " (dedicada)"));
-                sb.AppendLine("  Driver: " + g.DriverVersion + " (" + g.DriverRaw + ")" + (g.DriverDate.HasValue ? " del " + g.DriverDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : ""));
-                sb.AppendLine("  Clave del adaptador: " + (g.ClassKey ?? "no encontrada"));
+                sb.AppendLine(Lang.Say("Gráfica: {0}", g.Name));
+                sb.AppendLine("  " + Lang.Say(g.Integrated ? "Fabricante: {0} (integrada)" : "Fabricante: {0} (dedicada)", g.Vendor));
+                sb.AppendLine("  " + (g.DriverDate.HasValue ? Lang.Say("Driver: {0} ({1}) del {2}", g.DriverVersion, g.DriverRaw, g.DriverDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                                                            : Lang.Say("Driver: {0} ({1})", g.DriverVersion, g.DriverRaw)));
+                sb.AppendLine("  " + Lang.Say("Clave del adaptador: {0}", g.ClassKey ?? "no encontrada"));
             }
-            if (hw.Gpus.Count == 0) sb.AppendLine("No se detectó ninguna tarjeta gráfica.");
+            if (hw.Gpus.Count == 0) sb.AppendLine(Lang.T("No se detectó ninguna tarjeta gráfica."));
             sb.AppendLine();
             ReportNvidia(sb, hw);
             ReportAmd(sb, hw);
@@ -152,65 +153,51 @@ namespace TweakLedger.Tweaks
         {
             GpuInfo g = hw.Find(GpuInfo.Amd);
             if (g == null) return;
-            sb.AppendLine("AMD: identificación del driver (registro, solo lectura)");
-            if (g.ClassKey == null) sb.AppendLine("  No se encontró la clave del adaptador.");
+            sb.AppendLine(Lang.T("AMD: identificación del driver (registro, solo lectura)"));
+            if (g.ClassKey == null) sb.AppendLine("  " + Lang.T("No se encontró la clave del adaptador."));
             else
             {
                 foreach (string name in new[] { "RadeonSoftwareVersion", "RadeonSoftwareEdition", "ReleaseVersion", "DriverVersion", "DriverDate", "ProviderName" })
-                    sb.AppendLine("  " + name.PadRight(22) + "= " + (Reg.GetString("HKLM", g.ClassKey, name) ?? "(no existe)"));
+                    sb.AppendLine("  " + name.PadRight(22) + "= " + (Reg.GetString("HKLM", g.ClassKey, name) ?? Lang.T("(no existe)")));
             }
             sb.AppendLine();
-            sb.AppendLine("AMD: funciones del driver (ADLX)");
-            sb.AppendLine("  Librería: " + (AdlxLoader.Present ? AdlxLoader.DllPath : "no instalada (llega con Adrenalin 23.2.1 o posterior)"));
+            sb.AppendLine(Lang.T("AMD: funciones del driver (ADLX)"));
+            sb.AppendLine("  " + Lang.Say("Librería: {0}", AdlxLoader.Present ? AdlxLoader.DllPath : "no instalada (llega con Adrenalin 23.2.1 o posterior)"));
             if (!AdlxLoader.Present) { sb.AppendLine(); return; }
             Amd.Invalidate();
             AmdState s = Amd.ReadScope("any");
-            sb.AppendLine("  Versión de ADLX: " + (s.AdlxVersion.Length > 0 ? s.AdlxVersion : "desconocida"));
-            if (s.Error != null) { sb.AppendLine("  No se pudo consultar: " + s.Error); sb.AppendLine(); return; }
-            sb.AppendLine("  Gráfica: " + s.GpuName + (s.GpuType == 2 ? " (dedicada)" : (s.GpuType == 1 ? " (integrada)" : "")));
+            sb.AppendLine("  " + Lang.Say("Versión de ADLX: {0}", s.AdlxVersion.Length > 0 ? s.AdlxVersion : "desconocida"));
+            if (s.Error != null) { sb.AppendLine("  " + Lang.Say("No se pudo consultar: {0}", s.Error)); sb.AppendLine(); return; }
+            sb.AppendLine("  " + Lang.Say(s.GpuType == 2 ? "Gráfica: {0} (dedicada)" : (s.GpuType == 1 ? "Gráfica: {0} (integrada)" : "Gráfica: {0}"), s.GpuName));
             foreach (AmdFeature f in s.Features)
             {
-                string state = !f.Queried ? "no se pudo consultar (código " + f.Code.ToString(CultureInfo.InvariantCulture) + ")"
+                string state = !f.Queried ? Lang.F("no se pudo consultar (código {0})", f.Code.ToString(CultureInfo.InvariantCulture))
                              : (!f.Supported ? "no admitida" : (f.Enabled ? "activada" : "desactivada"));
-                sb.AppendLine("  " + Amd.Label(f.Key).PadRight(34) + state);
+                sb.AppendLine("  " + Fmt.Pad(Lang.T(Amd.Label(f.Key)), 35) + Lang.T(state));
             }
             string[] vsync = { "siempre desactivada", "desactivada, a menos que la aplicación lo especifique", "activada, a menos que la aplicación lo especifique", "siempre activada" };
-            sb.AppendLine("  " + "Esperar la sincronización vertical".PadRight(34) + (s.VsyncMode >= 0 && s.VsyncMode < vsync.Length ? vsync[s.VsyncMode] : "desconocido"));
+            sb.AppendLine("  " + Fmt.Pad(Lang.T("Esperar la sincronización vertical"), 35) + Lang.T(s.VsyncMode >= 0 && s.VsyncMode < vsync.Length ? vsync[s.VsyncMode] : "desconocido"));
             sb.AppendLine();
         }
 
         private static void ReportNvidia(StringBuilder sb, HardwareInfo hw)
         {
             if (!hw.HasNvidia) return;
-            sb.AppendLine("NVIDIA: perfil global del driver");
-            if (!NvApi.DriverPresent) { sb.AppendLine("  No se encontró nvapi64.dll: el driver no está instalado del todo."); sb.AppendLine(); return; }
+            sb.AppendLine(Lang.T("NVIDIA: perfil global del driver"));
+            if (!NvApi.DriverPresent) { sb.AppendLine("  " + Lang.T("No se encontró nvapi64.dll: el driver no está instalado del todo.")); sb.AppendLine(); return; }
             foreach (NvSetting s in NvSettings)
             {
                 uint? v; bool user;
                 string err = NvApi.GetGlobalDword(s.Id, out v, out user);
                 NvApi.SettingInfo info = NvApi.Describe(s.Id);
-                sb.AppendLine("  " + Hex(s.Id).PadRight(11) + s.Name + (s.Documented ? "" : " [sin documentar]"));
-                sb.Append("      valor: ");
-                if (err != null) sb.Append("error (" + err + ")");
-                else if (!v.HasValue) sb.Append("sin valor en el perfil");
-                else sb.Append(Hex(v.Value) + (user ? " (puesto por el usuario)" : " (predefinido)"));
-                sb.AppendLine();
-                sb.Append("      driver: ");
-                if (!info.Queried) sb.Append("no se pudo consultar");
-                else if (!info.Known) sb.Append("no lo tiene en su tabla");
-                else
-                {
-                    sb.Append("lo conoce como \"" + info.Name + "\"");
-                    if (info.Default.HasValue) sb.Append(", por defecto " + Hex(info.Default.Value));
-                    if (info.Values.Count > 0)
-                    {
-                        List<string> vals = new List<string>();
-                        foreach (uint x in info.Values) vals.Add(Hex(x));
-                        sb.Append(s.Range ? ", rango: " : ", valores: ");
-                        sb.Append(string.Join(" ", vals.ToArray()));
-                    }
-                }
-                sb.AppendLine();
+                sb.AppendLine("  " + Hex(s.Id).PadRight(11) + s.Name + (s.Documented ? "" : Lang.T(" [sin documentar]")));
+                sb.AppendLine("      " + Lang.Say("valor: {0}", err != null ? Lang.F("error ({0})", err) : !v.HasValue ? "sin valor en el perfil"
+                    : Lang.F(user ? "{0} (puesto por el usuario)" : "{0} (predefinido)", Hex(v.Value))));
+                string known = !info.Queried ? "no se pudo consultar" : !info.Known ? "no lo tiene en su tabla"
+                    : info.Default.HasValue ? Lang.F("lo conoce como \"{0}\", por defecto {1}", info.Name, Hex(info.Default.Value)) : Lang.F("lo conoce como \"{0}\"", info.Name);
+                List<string> vals = new List<string>();
+                if (info.Queried && info.Known) foreach (uint x in info.Values) vals.Add(Hex(x));
+                sb.AppendLine("      " + Lang.Say("driver: {0}", known) + (vals.Count > 0 ? Lang.Say(s.Range ? ", rango: {0}" : ", valores: {0}", string.Join(" ", vals.ToArray())) : ""));
             }
             sb.AppendLine();
         }

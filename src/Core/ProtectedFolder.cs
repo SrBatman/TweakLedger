@@ -85,7 +85,7 @@ namespace TweakLedger.Core
         {
             string[] entries;
             try { entries = Directory.GetFileSystemEntries(dir); }
-            catch (UnauthorizedAccessException) { return "no se puede ver lo que hay en " + dir; }
+            catch (UnauthorizedAccessException) { return Lang.F("no se puede ver lo que hay en {0}", dir); }
             foreach (string entry in entries)
             {
                 string why = Check(entry, false);
@@ -98,20 +98,20 @@ namespace TweakLedger.Core
         {
             SafeFile f;
             try { f = SafeFile.Look(path); }
-            catch (UnauthorizedAccessException) { return "no se pueden ver los permisos de " + path; }
-            if (f == null) return root ? "no existe " + path : null;     // algo de dentro que se acaba de borrar
+            catch (UnauthorizedAccessException) { return Lang.F("no se pueden ver los permisos de {0}", path); }
+            if (f == null) return root ? Lang.F("no existe {0}", path) : null;     // algo de dentro que se acaba de borrar
             using (f)
             {
-                if (f.IsLink) return path + " es un enlace a otro sitio";
-                if (root && !f.IsFolder) return path + " no es una carpeta";
+                if (f.IsLink) return Lang.F("{0} es un enlace a otro sitio", path);
+                if (root && !f.IsFolder) return Lang.F("{0} no es una carpeta", path);
                 RawSecurityDescriptor d = f.Permissions();
                 bool ownerLimited;
                 string writer = Writer(d, out ownerLimited);
-                if (writer != null) return writer + " puede escribir en " + path;
+                if (writer != null) return Lang.F("{0} puede escribir en {1}", writer, path);
                 // En la carpeta el dueño dice quién la creó, y tiene que ser un administrador. Lo de dentro solo pudo crearlo alguien
                 // con permiso en ella: ahí basta con que su dueño no pueda cambiarlo por serlo.
                 if (d.Owner != null && (Trusted(d.Owner) || (!root && ownerLimited))) return null;
-                return path + " es de " + (d.Owner == null ? "nadie" : Name(d.Owner));
+                return Lang.F("{0} es de {1}", path, d.Owner == null ? "nadie" : Name(d.Owner));
             }
         }
 

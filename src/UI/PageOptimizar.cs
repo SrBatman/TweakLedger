@@ -179,10 +179,7 @@ namespace TweakLedger.UI
             int n = on + off;
             if (n > 0)
             {
-                string detail = "";
-                if (on > 0) detail += " · " + on + " por activar";
-                if (off > 0) detail += " · " + off + " por revertir";
-                Bar.SetText(Copy.N(n, "{0} cambio pendiente", "{0} cambios pendientes"), detail);
+                Bar.SetText(Copy.N(n, "{0} cambio pendiente", "{0} cambios pendientes"), TweakRows.StagedDetail(on, off));
             }
             ShowBar(n > 0);
         }
@@ -227,7 +224,7 @@ namespace TweakLedger.UI
                 }
                 if (inTopic.Count == 0) continue;
                 Row head = Row.Section(topic, null);
-                head.Right = active + " de " + inTopic.Count + (inTopic.Count == 1 ? " activo" : " activos");
+                head.Right = TweakRows.ActiveOf(active, inTopic.Count);
                 rows.Add(head);
                 foreach (Tweak t in inTopic) rows.Add(TweakRows.Build(App, t, false, null));
             }
@@ -258,7 +255,10 @@ namespace TweakLedger.UI
             int here = found.Count + dim.Count;
             if (here + games.Count == 0)
             {
-                rows.Add(Row.EmptyState(Tk.IcSearch, "Ningún ajuste coincide con “" + search.Query + "”.", "Borrar búsqueda", false));
+                // Lo que escribió el usuario se enseña tal cual, aunque coincida con un texto de TweakLedger.
+                const string none = "Ningún ajuste coincide con “{0}”.";
+                string typed = search.Query;
+                rows.Add(Row.EmptyState(Tk.IcSearch, Lang.Made(string.Format(none, typed), () => string.Format(Lang.T(none), typed)), "Borrar búsqueda", false));
                 return;
             }
             if (here > 0)

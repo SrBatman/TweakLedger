@@ -154,7 +154,7 @@ namespace TweakLedger.UI
             try
             {
                 balloonAnchor = anchor;
-                tray.ShowBalloonTip(10000, title, text, icon);
+                tray.ShowBalloonTip(10000, Lang.T(title), Lang.T(text), icon);
             }
             catch { }
         }

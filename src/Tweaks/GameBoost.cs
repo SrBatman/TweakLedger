@@ -324,13 +324,13 @@ namespace TweakLedger.Tweaks
         {
             if (IsProtected(name))
             {
-                log.Add("Protegido, no se cierra: " + name);
+                log.Add(Lang.F("Protegido, no se cierra: {0}", name));
                 return 0;
             }
             int closed = 0;
             Process[] ps;
             try { ps = Process.GetProcessesByName(name); }
-            catch (Exception ex) { log.Add("No se pudo buscar " + name + ": " + ex.Message); return 0; }
+            catch (Exception ex) { log.Add(Lang.F("No se pudo buscar {0}: {1}", name, ex.Message)); return 0; }
             foreach (Process p in ps)
             {
                 try
@@ -344,7 +344,7 @@ namespace TweakLedger.Tweaks
                     }
                     closed++;
                 }
-                catch (Exception ex) { log.Add("No se pudo cerrar " + name + ": " + ex.Message); }
+                catch (Exception ex) { log.Add(Lang.F("No se pudo cerrar {0}: {1}", name, ex.Message)); }
                 finally { p.Dispose(); }
             }
             return closed;
@@ -470,7 +470,7 @@ namespace TweakLedger.Tweaks
 
                 List<ProcInfo> apps;
                 try { apps = RunningApps(); }
-                catch (Exception ex) { apps = new List<ProcInfo>(); log.Add("No se pudo leer la lista de apps: " + ex.Message); }
+                catch (Exception ex) { apps = new List<ProcInfo>(); log.Add(Lang.F("No se pudo leer la lista de apps: {0}", ex.Message)); }
 
                 foreach (ProcInfo app in apps)
                 {
@@ -481,12 +481,12 @@ namespace TweakLedger.Tweaks
                         {
                             if (closeOnly != null && !closeOnly.Contains(app.Name))
                             {
-                                log.Add("No se cerró " + app.Name + ": todavía no has confirmado su cierre. Activa Game Boost a mano una vez y el modo automático lo cerrará las siguientes.");
+                                log.Add(Lang.F("No se cerró {0}: todavía no has confirmado su cierre. Activa Game Boost a mano una vez y el modo automático lo cerrará las siguientes.", app.Name));
                             }
                             else if (CloseByName(app.Name, log) > 0)
                             {
                                 res.ClosedApps++;
-                                log.Add("Cerrada: " + app.Name);
+                                log.Add(Lang.F("Cerrada: {0}", app.Name));
                             }
                         }
                         else if (app.Action == BoostAction.Limit && limiting && roots != null)
@@ -511,16 +511,16 @@ namespace TweakLedger.Tweaks
                             }
                         }
                     }
-                    catch (Exception ex) { log.Add(app.Name + ": " + ex.Message); }
+                    catch (Exception ex) { log.Add(Lang.F("{0}: {1}", app.Name, ex.Message)); }
                 }
 
                 if (res.LimitedApps > 0)
                 {
-                    string how = mask != 0 ? "confinados a los hilos " + threads : "con prioridad baja";
-                    if (mask != 0 && s.BoostLowPriority) how += " y con prioridad baja";
-                    log.Add(string.Format("Limitadas {0} apps ({1} procesos secundarios), {2}", res.LimitedApps, res.LimitedProcesses, how));
+                    string how = mask == 0 ? "con prioridad baja"
+                               : Lang.F(s.BoostLowPriority ? "confinados a los hilos {0} y con prioridad baja" : "confinados a los hilos {0}", threads);
+                    log.Add(Lang.F("Limitadas {0} apps ({1} procesos secundarios), {2}", res.LimitedApps, res.LimitedProcesses, how));
                 }
-                if (s.BoostTrimMemory && res.TrimmedBytes > 0) log.Add("RAM recortada de apps de fondo: " + Fmt.Bytes(res.TrimmedBytes));
+                if (s.BoostTrimMemory && res.TrimmedBytes > 0) log.Add(Lang.F("RAM recortada de apps de fondo: {0}", Fmt.Bytes(res.TrimmedBytes)));
 
                 if (s.BoostPowerPlan)
                 {
@@ -540,7 +540,7 @@ namespace TweakLedger.Tweaks
                         }
                         else log.Add("Plan de energía: ya estaba en alto rendimiento");
                     }
-                    catch (Exception ex) { log.Add("Plan de energía: " + ex.Message); }
+                    catch (Exception ex) { log.Add(Lang.F("Plan de energía: {0}", ex.Message)); }
                 }
 
                 if (s.BoostPurgeStandby)
@@ -548,9 +548,9 @@ namespace TweakLedger.Tweaks
                     try
                     {
                         string err;
-                        log.Add(MemoryOps.PurgeStandby(out err) ? "Memoria en espera liberada" : "No se pudo liberar la memoria en espera: " + err);
+                        log.Add(MemoryOps.PurgeStandby(out err) ? "Memoria en espera liberada" : Lang.F("No se pudo liberar la memoria en espera: {0}", err));
                     }
-                    catch (Exception ex) { log.Add("Memoria en espera: " + ex.Message); }
+                    catch (Exception ex) { log.Add(Lang.F("Memoria en espera: {0}", ex.Message)); }
                 }
 
                 if (s.BoostFlushDns)
@@ -560,7 +560,7 @@ namespace TweakLedger.Tweaks
                         ShellResult r = Shell.Run(Shell.Sys("ipconfig.exe"), "/flushdns", 30000);
                         log.Add(r.Ok ? "Caché DNS limpiada" : "No se pudo limpiar la caché DNS");
                     }
-                    catch (Exception ex) { log.Add("Caché DNS: " + ex.Message); }
+                    catch (Exception ex) { log.Add(Lang.F("Caché DNS: {0}", ex.Message)); }
                 }
             }
             finally
@@ -685,7 +685,7 @@ namespace TweakLedger.Tweaks
                 catch { }
                 finally { p.Dispose(); }
             }
-            if (restored + swept > 0) log.Add(string.Format("{0} procesos devueltos a su prioridad y núcleos normales", restored + swept));
+            if (restored + swept > 0) log.Add(Lang.N(restored + swept, "{0} proceso devuelto a su prioridad y núcleos normales", "{0} procesos devueltos a su prioridad y núcleos normales"));
 
             if (prevPlan != null)
             {

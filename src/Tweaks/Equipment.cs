@@ -79,22 +79,22 @@ namespace TweakLedger.Tweaks
         public string Channels()
         {
             List<string> parts = new List<string>();
-            foreach (KeyValuePair<string, int> kv in PerChannel) parts.Add(kv.Value + " GB en el canal " + kv.Key);
-            return EquipText.Join(parts);
+            foreach (KeyValuePair<string, int> kv in PerChannel) parts.Add(Lang.F("{0} GB en el canal {1}", kv.Value, kv.Key));
+            return Lang.And(parts);
         }
 
         public string Title()
         {
             switch (Verdict)
             {
-                case RamVerdict.Balanced: return "Memoria en doble canal: " + TotalGb / 2 + " GB en cada canal";
+                case RamVerdict.Balanced: return Lang.F("Memoria en doble canal: {0} GB en cada canal", TotalGb / 2);
                 case RamVerdict.Single: return "Un solo módulo de memoria: trabaja en un canal";
-                case RamVerdict.SameChannel: return "Los " + Modules + " módulos de memoria están en el mismo canal";
+                case RamVerdict.SameChannel: return Lang.F("Los {0} módulos de memoria están en el mismo canal", Modules);
                 case RamVerdict.UnevenFixable:
-                case RamVerdict.Uneven: return "Memoria mal repartida: " + Channels();
+                case RamVerdict.Uneven: return Lang.F("Memoria mal repartida: {0}", Channels());
                 case RamVerdict.ManyChannels:
                     // Con varios procesadores las letras de canal se repiten en cada uno: contarlas daría un número falso.
-                    return PerChannel.Count > 2 ? "Memoria repartida en " + PerChannel.Count + " canales" : "Memoria repartida entre varios procesadores";
+                    return PerChannel.Count > 2 ? Lang.F("Memoria repartida en {0} canales", PerChannel.Count) : "Memoria repartida entre varios procesadores";
                 default: return "No se puede saber cómo está repartida la memoria";
             }
         }
@@ -120,10 +120,10 @@ namespace TweakLedger.Tweaks
         {
             if (SwapA == null) return "";
             if (SwapB != null)
-                return "Intercambia el módulo de " + SwapA.Gb + " GB de " + SwapA.Locator + " con el de " + SwapB.Gb + " GB de " + SwapB.Locator +
-                       ": quedarán " + TotalGb / 2 + " GB en cada canal.";
-            return "Pasa el módulo de " + SwapA.Gb + " GB de " + SwapA.Locator + " a la ranura libre del canal " + MoveTo +
-                   ": quedarán " + TotalGb / 2 + " GB en cada canal.";
+                return Lang.F("Intercambia el módulo de {0} GB de {1} con el de {2} GB de {3}" +
+                       ": quedarán {4} GB en cada canal.", SwapA.Gb, SwapA.Locator, SwapB.Gb, SwapB.Locator, TotalGb / 2);
+            return Lang.F("Pasa el módulo de {0} GB de {1} a la ranura libre del canal {2}" +
+                   ": quedarán {3} GB en cada canal.", SwapA.Gb, SwapA.Locator, MoveTo, TotalGb / 2);
         }
     }
 
@@ -357,10 +357,10 @@ namespace TweakLedger.Tweaks
         {
             switch (State)
             {
-                case ProfileState.Off: return "La memoria funciona a " + Configured + " MHz y admite " + Rated + " MHz";
-                case ProfileState.On: return "Perfil de memoria activado: " + Configured + " MHz";
-                case ProfileState.Base: return "La memoria funciona a su velocidad base: " + Configured + " MHz";
-                default: return Configured > 0 ? "Memoria a " + Configured + " MHz" : "No se pudo leer la velocidad de la memoria";
+                case ProfileState.Off: return Lang.F("La memoria funciona a {0} MHz y admite {1} MHz", Configured, Rated);
+                case ProfileState.On: return Lang.F("Perfil de memoria activado: {0} MHz", Configured);
+                case ProfileState.Base: return Lang.F("La memoria funciona a su velocidad base: {0} MHz", Configured);
+                default: return Configured > 0 ? Lang.F("Memoria a {0} MHz", Configured) : "No se pudo leer la velocidad de la memoria";
             }
         }
 
@@ -412,13 +412,13 @@ namespace TweakLedger.Tweaks
             switch (State)
             {
                 case RebarState.On:
-                    return "El procesador ve de una vez toda la memoria de la tarjeta (" + EquipText.Mb(LargestMb) + ").";
+                    return Lang.F("El procesador ve de una vez toda la memoria de la tarjeta ({0}).", EquipText.Mb(LargestMb));
                 case RebarState.Off:
-                    if (laptop) return "Tu " + GpuName + " lo admite, pero en un portátil lo decide el fabricante.";
-                    return Required ? "Tu " + GpuName + " lo necesita: sin él pierde mucho rendimiento. Se activa en la BIOS."
-                                    : "Tu " + GpuName + " lo admite. Se activa en la BIOS y es gratis.";
+                    if (laptop) return Lang.F("Tu {0} lo admite, pero en un portátil lo decide el fabricante.", GpuName);
+                    return Required ? Lang.F("Tu {0} lo necesita: sin él pierde mucho rendimiento. Se activa en la BIOS.", GpuName)
+                                    : Lang.F("Tu {0} lo admite. Se activa en la BIOS y es gratis.", GpuName);
                 case RebarState.NotSupported:
-                    return GpuName.Length > 0 ? GpuName + " no lo admite: no te pierdes nada." : "No hay una tarjeta gráfica dedicada que lo admita.";
+                    return GpuName.Length > 0 ? Lang.F("{0} no lo admite: no te pierdes nada.", GpuName) : "No hay una tarjeta gráfica dedicada que lo admita.";
                 default:
                     return "Windows no entregó los rangos de memoria de la tarjeta gráfica.";
             }
@@ -522,7 +522,7 @@ namespace TweakLedger.Tweaks
 
         private static string Count(long n, string one, string many)
         {
-            return string.Format(CultureInfo.CurrentCulture, n == 1 ? one : many, n.ToString("N0", CultureInfo.CurrentCulture));
+            return Lang.N(n, one, many, n.ToString("N0", CultureInfo.CurrentCulture));
         }
 
         /// <summary>
@@ -540,7 +540,7 @@ namespace TweakLedger.Tweaks
             {
                 bool lowSpare = h.SparePct >= 0 && h.SpareThresholdPct > 0 && h.SparePct < h.SpareThresholdPct;
                 if (lowSpare)
-                    bad.Add("Le queda un " + h.SparePct + " % de bloques de reserva, por debajo del mínimo de su fabricante (" + h.SpareThresholdPct + " %).");
+                    bad.Add(Lang.F("Le queda un {0} % de bloques de reserva, por debajo del mínimo de su fabricante ({1} %).", h.SparePct, h.SpareThresholdPct));
                 else if ((h.CriticalWarning & 0x1) != 0) bad.Add("Avisa de que se está quedando sin bloques de reserva.");
                 if ((h.CriticalWarning & 0x4) != 0) bad.Add("Avisa de que su fiabilidad está degradada.");
                 if ((h.CriticalWarning & 0x8) != 0) bad.Add("Se puso en modo de solo lectura para proteger los datos.");
@@ -548,10 +548,10 @@ namespace TweakLedger.Tweaks
                 if (h.MediaErrors > 0)
                     warn.Add(Count(h.MediaErrors, "Registró {0} error de datos que no pudo corregir.", "Registró {0} errores de datos que no pudo corregir."));
                 if (h.UsedPct >= 100)
-                    warn.Add("Superó la vida útil que estima su fabricante (" + h.UsedPct + " % gastado). Puede seguir funcionando, pero ya no hay margen.");
-                else if (h.UsedPct >= 90) warn.Add("Ha gastado el " + h.UsedPct + " % de su vida útil estimada.");
+                    warn.Add(Lang.F("Superó la vida útil que estima su fabricante ({0} % gastado). Puede seguir funcionando, pero ya no hay margen.", h.UsedPct));
+                else if (h.UsedPct >= 90) warn.Add(Lang.F("Ha gastado el {0} % de su vida útil estimada.", h.UsedPct));
                 if ((h.CriticalWarning & 0x2) != 0 || h.TempC >= HotSsd)
-                    warn.Add(h.TempC > 0 ? "Está a " + h.TempC + " °C: demasiado caliente." : "Avisa de que su temperatura está fuera de su margen de trabajo.");
+                    warn.Add(h.TempC > 0 ? Lang.F("Está a {0} °C: demasiado caliente.", h.TempC) : "Avisa de que su temperatura está fuera de su margen de trabajo.");
                 if (h.OverTempMinutes > 0)
                     v.Notes.Add(Count(h.OverTempMinutes, "Ha pasado {0} minuto de su vida por encima de su temperatura de aviso.",
                                                          "Ha pasado {0} minutos de su vida por encima de su temperatura de aviso."));
@@ -564,8 +564,8 @@ namespace TweakLedger.Tweaks
                     warn.Add(Count(h.Reallocated, "Tiene {0} sector dañado que ya sustituyó por uno de reserva.", "Tiene {0} sectores dañados que ya sustituyó por otros de reserva."));
                 if (h.Uncorrectable > 0)
                     warn.Add(Count(h.Uncorrectable, "Registró {0} sector con errores que no pudo corregir.", "Registró {0} sectores con errores que no pudo corregir."));
-                if (!hdd && h.LifeLeftPct >= 1 && h.LifeLeftPct <= 10) warn.Add("Le queda un " + h.LifeLeftPct + " % de vida útil según sus propios datos.");
-                if (h.TempC >= (hdd ? HotHdd : HotSsd)) warn.Add("Está a " + h.TempC + " °C: demasiado caliente.");
+                if (!hdd && h.LifeLeftPct >= 1 && h.LifeLeftPct <= 10) warn.Add(Lang.F("Le queda un {0} % de vida útil según sus propios datos.", h.LifeLeftPct));
+                if (h.TempC >= (hdd ? HotHdd : HotSsd)) warn.Add(Lang.F("Está a {0} °C: demasiado caliente.", h.TempC));
                 if (h.CrcErrors > 0)
                     v.Notes.Add(Count(h.CrcErrors, "Registró {0} error de comunicación: casi siempre es del cable SATA o de su conector, no del disco.",
                                                    "Registró {0} errores de comunicación: casi siempre son del cable SATA o de su conector, no del disco."));
@@ -613,8 +613,8 @@ namespace TweakLedger.Tweaks
         {
             if (d == null || d.Verdict.Level < DiskLevel.Warn) return null;
             if (d.Verdict.Level == DiskLevel.Bad)
-                return new[] { "Un disco puede fallar pronto", d.Label + " avisa de un fallo. Copia ya lo que no quieras perder y abre TweakLedger para ver los detalles." };
-            return new[] { "Un disco necesita atención", d.Label + " tiene señales de desgaste. Abre TweakLedger para ver los detalles." };
+                return new[] { "Un disco puede fallar pronto", Lang.F("{0} avisa de un fallo. Copia ya lo que no quieras perder y abre TweakLedger para ver los detalles.", d.Label) };
+            return new[] { "Un disco necesita atención", Lang.F("{0} tiene señales de desgaste. Abre TweakLedger para ver los detalles.", d.Label) };
         }
     }
 
@@ -629,7 +629,7 @@ namespace TweakLedger.Tweaks
         public DiskHealth Health;
         public DiskVerdict Verdict = new DiskVerdict();
 
-        public string Label { get { return Name + (Letters.Length > 0 ? " (" + Letters + ")" : ""); } }
+        public string Label { get { return Letters.Length > 0 ? Lang.F("{0} ({1})", Name, Letters) : Name; } }
 
         /// <summary>Lo que se pudo leer del disco, como pares "dato, valor" para mostrar.</summary>
         public List<string[]> Facts()
@@ -643,18 +643,20 @@ namespace TweakLedger.Tweaks
                 if (h.PowerOnHours >= 0)
                 {
                     double years = h.PowerOnHours / 8760.0;
-                    l.Add(new[] { "Tiempo encendido", h.PowerOnHours.ToString("N0", c) + " horas" + (years >= 1 ? " (" + years.ToString("0.#", c) + " años)" : "") });
+                    l.Add(new[] { "Tiempo encendido", years >= 1 ? Lang.F("{0} horas ({1} años)", h.PowerOnHours.ToString("N0", c), years.ToString("0.#", c))
+                                                                 : Lang.F("{0} horas", h.PowerOnHours.ToString("N0", c)) });
                 }
                 if (h.Nvme)
                 {
-                    if (h.UsedPct >= 0) l.Add(new[] { "Desgaste", h.UsedPct + " % de su vida útil estimada" });
-                    if (h.SparePct >= 0) l.Add(new[] { "Bloques de reserva", h.SparePct + " %" + (h.SpareThresholdPct > 0 ? " (mínimo " + h.SpareThresholdPct + " %)" : "") });
-                    if (h.WrittenTB >= 0) l.Add(new[] { "Datos escritos", h.WrittenTB.ToString(h.WrittenTB >= 10 ? "0" : "0.0", c) + " TB" });
+                    if (h.UsedPct >= 0) l.Add(new[] { "Desgaste", Lang.F("{0} % de su vida útil estimada", h.UsedPct) });
+                    if (h.SparePct >= 0)
+                        l.Add(new[] { "Bloques de reserva", h.SpareThresholdPct > 0 ? Lang.F("{0} % (mínimo {1} %)", h.SparePct, h.SpareThresholdPct) : Lang.F("{0} %", h.SparePct) });
+                    if (h.WrittenTB >= 0) l.Add(new[] { "Datos escritos", Lang.F("{0} TB", h.WrittenTB.ToString(h.WrittenTB >= 10 ? "0" : "0.0", c)) });
                     if (h.MediaErrors >= 0) l.Add(new[] { "Errores de datos", h.MediaErrors.ToString("N0", c) });
                 }
                 else if (h.Smart)
                 {
-                    if (!Hdd && h.LifeLeftPct >= 1) l.Add(new[] { "Vida útil restante", h.LifeLeftPct + " % según el disco" });
+                    if (!Hdd && h.LifeLeftPct >= 1) l.Add(new[] { "Vida útil restante", Lang.F("{0} % según el disco", h.LifeLeftPct) });
                     if (h.Reallocated >= 0) l.Add(new[] { "Sectores sustituidos", h.Reallocated.ToString("N0", c) });
                     if (h.Pending >= 0) l.Add(new[] { "Sectores ilegibles", h.Pending.ToString("N0", c) });
                     if (h.Uncorrectable >= 0) l.Add(new[] { "Sectores sin corregir", h.Uncorrectable.ToString("N0", c) });
@@ -827,18 +829,10 @@ namespace TweakLedger.Tweaks
     // =====================================================================
     public static class EquipText
     {
-        /// <summary>"a, b y c".</summary>
-        public static string Join(List<string> parts)
-        {
-            if (parts == null || parts.Count == 0) return "";
-            if (parts.Count == 1) return parts[0];
-            return string.Join(", ", parts.GetRange(0, parts.Count - 1).ToArray()) + " y " + parts[parts.Count - 1];
-        }
-
         public static string Mb(long mb)
         {
-            if (mb >= 1024) return (mb / 1024.0).ToString("0.#", CultureInfo.CurrentCulture) + " GB";
-            return mb.ToString(CultureInfo.CurrentCulture) + " MB";
+            if (mb >= 1024) return Lang.F("{0} GB", (mb / 1024.0).ToString("0.#", CultureInfo.CurrentCulture));
+            return Lang.F("{0} MB", mb);
         }
 
         /// <summary>Grados enteros, sin redondear hacia arriba: una lectura de 82,9 °C no se muestra como si ya hubiera llegado a 83.</summary>
@@ -848,19 +842,20 @@ namespace TweakLedger.Tweaks
         public static string HotNow(GpuThermal t)
         {
             return ThermalRules.Level(t.Celsius, t.WarnC) >= 2
-                ? "La gráfica está a " + Degrees(t.Celsius) + ": llegó a su límite y baja su rendimiento para protegerse."
-                : "La gráfica está a " + Degrees(t.Celsius) + ", a un paso de su límite (" + Degrees(ThermalRules.Limit(t.WarnC)) + ").";
+                ? Lang.F("La gráfica está a {0}: llegó a su límite y baja su rendimiento para protegerse.", Degrees(t.Celsius))
+                : Lang.F("La gráfica está a {0}, a un paso de su límite ({1}).", Degrees(t.Celsius), Degrees(ThermalRules.Limit(t.WarnC)));
         }
 
         /// <summary>Resumen de una sesión de juego en la que la tarjeta llegó a su límite o se quedó cerca.</summary>
         public static string HotSession(ThermalSession s)
         {
-            return "La gráfica llegó a " + Degrees(s.PeakC) + " jugando a " + s.Game +
-                   (s.Level >= 2 ? ": alcanzó su límite y bajó su rendimiento." : ": se quedó a un paso de su límite (" + Degrees(ThermalRules.Limit(s.WarnC)) + ").");
+            return s.Level >= 2
+                ? Lang.F("La gráfica llegó a {0} jugando a {1}: alcanzó su límite y bajó su rendimiento.", Degrees(s.PeakC), s.Game)
+                : Lang.F("La gráfica llegó a {0} jugando a {1}: se quedó a un paso de su límite ({2}).", Degrees(s.PeakC), s.Game, Degrees(ThermalRules.Limit(s.WarnC)));
         }
 
         /// <summary>"parado" o "1.450 rpm".</summary>
-        public static string Fan(int rpm) { return rpm > 0 ? rpm.ToString("N0", CultureInfo.CurrentCulture) + " rpm" : "parado"; }
+        public static string Fan(int rpm) { return rpm > 0 ? Lang.F("{0} rpm", rpm.ToString("N0", CultureInfo.CurrentCulture)) : "parado"; }
 
         public const string WhyChannels =
             "En doble canal el procesador lee de dos módulos a la vez y la memoria mueve el doble de datos por segundo. " +
@@ -1018,7 +1013,7 @@ namespace TweakLedger.Tweaks
                 DiskInfo d = new DiskInfo();
                 if (!int.TryParse(Analyzer.Str(mo, "DeviceId"), NumberStyles.Integer, c, out d.Number)) continue;
                 d.Name = Analyzer.Str(mo, "FriendlyName");
-                if (d.Name.Length == 0) d.Name = "Disco " + d.Number;
+                if (d.Name.Length == 0) d.Name = Lang.F("Disco {0}", d.Number);
                 long media = Analyzer.Num(mo, "MediaType"), bus = Analyzer.Num(mo, "BusType");
                 d.Hdd = media == 3;
                 d.Usb = bus == 7;
@@ -1079,34 +1074,34 @@ namespace TweakLedger.Tweaks
             int healthy = 0;
             foreach (DiskInfo d in Disks)
             {
-                string problems = string.Join(" ", d.Verdict.Problems.ToArray());
+                string detail = Lang.Lines(Lang.Join(" ", d.Verdict.Problems), d.Advice());
                 if (d.Verdict.Level == DiskLevel.Bad)
-                    F.Add(Link(new Finding(Severity.Critico, "El disco " + d.Label + " puede fallar pronto", problems + "\n" + d.Advice()), "disk-" + d.Number, "Hardware"));
+                    F.Add(Link(new Finding(Severity.Critico, Lang.F("El disco {0} puede fallar pronto", d.Label), detail), "disk-" + d.Number, "Hardware"));
                 else if (d.Verdict.Level == DiskLevel.Warn)
-                    F.Add(Link(new Finding(Severity.Importante, "El disco " + d.Label + " necesita atención", problems + "\n" + d.Advice()), "disk-" + d.Number, "Hardware"));
+                    F.Add(Link(new Finding(Severity.Importante, Lang.F("El disco {0} necesita atención", d.Label), detail), "disk-" + d.Number, "Hardware"));
                 else if (d.Verdict.Level == DiskLevel.Ok) healthy++;
             }
             if (healthy > 0 && healthy == Disks.Count)
-                F.Add(Link(new Finding(Severity.Correcto, healthy == 1 ? "El disco no avisa de fallos" : "Los " + healthy + " discos no avisan de fallos", ""), "disks", null));
+                F.Add(Link(new Finding(Severity.Correcto, healthy == 1 ? "El disco no avisa de fallos" : Lang.F("Los {0} discos no avisan de fallos", healthy), ""), "disks", null));
 
             switch (Ram.Verdict)
             {
                 case RamVerdict.SameChannel:
                     F.Add(Link(new Finding(Severity.Importante, "La memoria trabaja en un solo canal",
-                        "Los " + Ram.Modules + " módulos están en el mismo canal. Pasa uno de ellos a una ranura del otro canal (el manual de la placa indica cuáles; suelen ser A2 y B2).\n" +
-                        EquipText.WhyChannels + "\n" + EquipText.SwapCare), "ram-channels", "Hardware"));
+                        Lang.Lines(Lang.F("Los {0} módulos están en el mismo canal. Pasa uno de ellos a una ranura del otro canal (el manual de la placa indica cuáles; suelen ser A2 y B2).", Ram.Modules),
+                            EquipText.WhyChannels, EquipText.SwapCare)), "ram-channels", "Hardware"));
                     break;
                 case RamVerdict.UnevenFixable:
-                    F.Add(Link(new Finding(Severity.Importante, "Memoria mal repartida: " + Ram.Channels(),
-                        Ram.Fix() + "\n" + EquipText.WhyUneven + "\n" + EquipText.GainChannels + "\n" + EquipText.SwapCare), "ram-channels", "Hardware"));
+                    F.Add(Link(new Finding(Severity.Importante, Lang.F("Memoria mal repartida: {0}", Ram.Channels()),
+                        Lang.Lines(Ram.Fix(), EquipText.WhyUneven, EquipText.GainChannels, EquipText.SwapCare)), "ram-channels", "Hardware"));
                     break;
                 case RamVerdict.Uneven:
-                    F.Add(Link(new Finding(Severity.Sugerencia, "Memoria repartida de forma desigual: " + Ram.Channels(),
-                        "Con estos módulos no hay un reparto igual: solo la parte que coincide trabaja en doble canal.\n" + EquipText.WhyUneven), "ram-channels", "Hardware"));
+                    F.Add(Link(new Finding(Severity.Sugerencia, Lang.F("Memoria repartida de forma desigual: {0}", Ram.Channels()),
+                        Lang.Lines("Con estos módulos no hay un reparto igual: solo la parte que coincide trabaja en doble canal.", EquipText.WhyUneven)), "ram-channels", "Hardware"));
                     break;
                 case RamVerdict.Single:
                     F.Add(Link(new Finding(Severity.Sugerencia, "Un solo módulo de memoria",
-                        "Con un segundo módulo igual en el otro canal la memoria trabajaría en doble canal.\n" + EquipText.WhyChannels), "ram-channels", "Hardware"));
+                        Lang.Lines("Con un segundo módulo igual en el otro canal la memoria trabajaría en doble canal.", EquipText.WhyChannels)), "ram-channels", "Hardware"));
                     break;
                 case RamVerdict.Balanced:
                     F.Add(Link(new Finding(Severity.Correcto, "Memoria en doble canal", ""), "ram-channels", null));
@@ -1116,9 +1111,8 @@ namespace TweakLedger.Tweaks
             if (Rebar != null && Rebar.State == RebarState.Off && !Laptop)
             {
                 F.Add(Link(new Finding(Rebar.Required ? Severity.Importante : Severity.Sugerencia, "Resizable BAR está apagado",
-                    Rebar.Line(false) + "\n" + EquipText.WhyRebar +
-                    (Rebar.Vendor == GpuInfo.Nvidia ? "\n" + EquipText.RebarNvidia : "") +
-                    (Uefi == false ? "\n" + EquipText.LegacyBoot : "")), "rebar", "BIOS"));
+                    Lang.Lines(Rebar.Line(false), EquipText.WhyRebar, Rebar.Vendor == GpuInfo.Nvidia ? EquipText.RebarNvidia : null,
+                        Uefi == false ? EquipText.LegacyBoot : null)), "rebar", "BIOS"));
             }
             else if (Rebar != null && Rebar.State == RebarState.On)
                 F.Add(Link(new Finding(Severity.Correcto, "Resizable BAR activado", ""), "rebar", null));
@@ -1126,9 +1120,10 @@ namespace TweakLedger.Tweaks
             ThermalSession s = LastSession;
             if (s != null && s.Level >= 1 && (DateTime.Now - s.When).TotalDays <= 30)
             {
-                F.Add(Link(new Finding(Severity.Importante, "La gráfica llegó a " + EquipText.Degrees(s.PeakC) + " jugando a " + s.Game,
-                    (s.Level >= 2 ? "Alcanzó su límite (" : "Se quedó a un paso de su límite (") + EquipText.Degrees(ThermalRules.Limit(s.WarnC)) +
-                    "): a esa temperatura baja su rendimiento para protegerse y aparecen tirones.\n" + EquipText.HotGpu), "temps", "Hardware"));
+                F.Add(Link(new Finding(Severity.Importante, Lang.F("La gráfica llegó a {0} jugando a {1}", EquipText.Degrees(s.PeakC), s.Game),
+                    Lang.Lines(Lang.F(s.Level >= 2 ? "Alcanzó su límite ({0}): a esa temperatura baja su rendimiento para protegerse y aparecen tirones."
+                                                   : "Se quedó a un paso de su límite ({0}): a esa temperatura baja su rendimiento para protegerse y aparecen tirones.",
+                                      EquipText.Degrees(ThermalRules.Limit(s.WarnC))), EquipText.HotGpu)), "temps", "Hardware"));
             }
             return F;
         }
@@ -1139,42 +1134,43 @@ namespace TweakLedger.Tweaks
         {
             CultureInfo inv = CultureInfo.InvariantCulture;
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("==== Equipo (solo lectura) ====");
-            sb.AppendLine("Arranque:  " + (Uefi == true ? "UEFI" : (Uefi == false ? "heredado (BIOS/CSM)" : "desconocido")) +
-                          (SystemGpt == true ? ", disco de Windows GPT" : (SystemGpt == false ? ", disco de Windows MBR" : "")));
-            sb.AppendLine("Guía BIOS: " + (Brand != null ? BiosGuide.NameOf(Brand) : "marca no reconocida (se usa la guía general)"));
-            sb.AppendLine("Memoria:   " + Ram.Title());
-            if (Ram.Line().Length > 0) sb.AppendLine("           " + Ram.Line());
+            sb.AppendLine(Lang.T("==== Equipo (solo lectura) ===="));
+            sb.AppendLine(Fmt.Row("Arranque:", Uefi == true ? "UEFI" : (Uefi == false ? "heredado (BIOS/CSM)" : "desconocido")) +
+                          Lang.T(SystemGpt == true ? ", disco de Windows GPT" : (SystemGpt == false ? ", disco de Windows MBR" : "")));
+            sb.AppendLine(Fmt.Row("Guía BIOS:", Brand != null ? BiosGuide.NameOf(Brand) : "marca no reconocida (se usa la guía general)"));
+            sb.AppendLine(Fmt.Row("Memoria:", Ram.Title()));
+            if (Ram.Line().Length > 0) sb.AppendLine(Fmt.Row("", Ram.Line()));
             foreach (RamModule m in Modules)
             {
-                sb.AppendLine("           " + m.Locator.PadRight(12) + (m.Gb + " GB").PadRight(7) +
-                              (m.Channel != null ? "canal " + m.Channel : "canal ?").PadRight(10) +
-                              RamLayout.TypeName(m.MemType) + " " + m.Configured + " MHz" + (m.Rated > 0 ? " (módulo de " + m.Rated + ")" : "") +
+                sb.AppendLine(Fmt.Row("", m.Locator.PadRight(12)) + Fmt.Pad(Lang.Say("{0} GB", m.Gb), 7) + Fmt.Pad(Lang.Say("canal {0}", m.Channel ?? "?"), 10) +
+                              RamLayout.TypeName(m.MemType) + " " + m.Configured + " MHz" + (m.Rated > 0 ? Lang.Say(" (módulo de {0})", m.Rated) : "") +
                               (m.MilliVolts > 0 ? "  " + (m.MilliVolts / 1000.0).ToString("0.00", inv) + " V" : ""));
             }
-            sb.AppendLine("           " + Modules.Count + " módulos" + (Slots > 0 ? " en " + Slots + " ranuras" : ""));
-            sb.AppendLine("Perfil:    " + Profile.Title());
+            string modules = Lang.N(Modules.Count, "{0} módulo", "{0} módulos");
+            sb.AppendLine(Fmt.Row("", Slots > 0 ? Lang.F("{0}{1}", modules, Lang.N(Slots, " en {0} ranura", " en {0} ranuras")) : modules));
+            sb.AppendLine(Fmt.Row("Perfil:", Profile.Title()));
             if (Rebar != null)
-                sb.AppendLine("ReBAR:     " + Rebar.Title() + (Rebar.LargestMb > 0 ? " (mayor rango: " + Rebar.LargestMb + " MB)" : "") +
+                sb.AppendLine(Fmt.Row("ReBAR:", Rebar.Title()) + (Rebar.LargestMb > 0 ? Lang.Say(" (mayor rango: {0} MB)", Rebar.LargestMb) : "") +
                               (Rebar.GpuName.Length > 0 ? " - " + Rebar.GpuName : ""));
             foreach (DiskInfo d in Disks)
             {
-                sb.AppendLine("Disco " + d.Number + ":   " + d.Label + " - " + d.Kind + " " + Fmt.Bytes(d.Bytes) + " - " + d.Verdict.Word);
-                foreach (string[] f in d.Facts()) sb.AppendLine("           " + f[0] + ": " + f[1]);
-                foreach (string p in d.Verdict.Problems) sb.AppendLine("           ! " + p);
-                foreach (string n in d.Verdict.Notes) sb.AppendLine("           - " + n);
+                sb.AppendLine(Fmt.Row(Lang.F("Disco {0}:", d.Number), Lang.F("{0} - {1} {2} - {3}", d.Label, d.Kind, Fmt.Bytes(d.Bytes), d.Verdict.Word)));
+                foreach (string[] f in d.Facts()) sb.AppendLine(Fmt.Row("", Lang.F("{0}: {1}", f[0], f[1])));
+                foreach (string p in d.Verdict.Problems) sb.AppendLine(Fmt.Row("", "! " + Lang.T(p)));
+                foreach (string n in d.Verdict.Notes) sb.AppendLine(Fmt.Row("", "- " + Lang.T(n)));
             }
-            if (Disks.Count == 0) sb.AppendLine("Discos:    Windows no entregó la lista de discos");
+            if (Disks.Count == 0) sb.AppendLine(Fmt.Row("Discos:", "Windows no entregó la lista de discos"));
             foreach (GpuThermal t in Thermals)
             {
-                sb.AppendLine("Gráfica:   " + t.Name + " a " + t.Celsius.ToString("0.0", inv) + " °C" +
-                              (t.WarnC > 0 ? " (se frena a " + t.WarnC.ToString("0", inv) + " °C" + (t.MaxC > 0 ? ", máximo " + t.MaxC.ToString("0", inv) + " °C" : "") + ")" : "") +
-                              // Igual que en la página Equipo: sin dato de ventilador no se inventa un "0 rpm".
-                              (t.MaxFanRpm > 0 || t.FanRpm > 0 ? ", ventilador " + (t.FanRpm > 0 ? "a " + EquipText.Fan(t.FanRpm) : "parado") : ""));
+                string limits = t.WarnC <= 0 ? "" : t.MaxC <= 0 ? Lang.F(" (se frena a {0} °C)", t.WarnC.ToString("0", inv))
+                              : Lang.F(" (se frena a {0} °C, máximo {1} °C)", t.WarnC.ToString("0", inv), t.MaxC.ToString("0", inv));
+                // Igual que en la página Equipo: sin dato de ventilador no se inventa un "0 rpm".
+                string fan = t.FanRpm > 0 ? Lang.F(", ventilador a {0}", EquipText.Fan(t.FanRpm)) : t.MaxFanRpm > 0 ? ", ventilador parado" : "";
+                sb.AppendLine(Fmt.Row("Gráfica:", Lang.F("{0} a {1} °C{2}{3}", t.Name, t.Celsius.ToString("0.0", inv), limits, fan)));
             }
-            if (Thermals.Count == 0) sb.AppendLine("Gráfica:   el driver no publica su temperatura");
+            if (Thermals.Count == 0) sb.AppendLine(Fmt.Row("Gráfica:", "el driver no publica su temperatura"));
             if (LastSession != null)
-                sb.AppendLine("Sesión:    " + LastSession.Game + ", " + LastSession.Minutes + " min, máximo " + LastSession.PeakC.ToString("0.0", inv) + " °C");
+                sb.AppendLine(Fmt.Row("Sesión:", Lang.F("{0}, {1} min, máximo {2} °C", LastSession.Game, LastSession.Minutes, LastSession.PeakC.ToString("0.0", inv))));
             return sb.ToString();
         }
     }

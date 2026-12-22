@@ -4,15 +4,22 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Windows.Forms;
+using TweakLedger.Core;
 
 namespace TweakLedger.UI
 {
-    /// <summary>Primitivas de dibujo (GDI+ para formas e iconos, GDI para el texto).</summary>
+    /// <summary>
+    /// Primitivas de dibujo (GDI+ para formas e iconos, GDI para el texto). Aquí es donde los textos se traducen: los reciben en
+    /// español, y tanto lo que dibujan como lo que miden es ya el idioma puesto. Solo Raw y MonoWrap los toman tal cual.
+    /// </summary>
     internal static class Gfx
     {
         private const TextFormatFlags BaseFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
         private const TextFormatFlags LineFlags = BaseFlags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
         private static TextFormatFlags clip = TextFormatFlags.Default;
+
+        /// <summary>Los textos que no caben donde se dibujan. Solo se apuntan mientras alguien los pida (las capturas).</summary>
+        internal static HashSet<string> Cut;
 
         /// <summary>Recorta formas y texto al rectángulo dado hasta EndClip (el texto GDI necesita pedirlo expresamente).</summary>
         public static void BeginClip(Graphics g, Rectangle r) { g.SetClip(r); clip = TextFormatFlags.PreserveGraphicsClipping; }
@@ -111,38 +118,46 @@ namespace TweakLedger.UI
         // ------------------------------------------------------------------ texto
 
         /// <summary>Una línea, centrada en vertical, con puntos suspensivos si no cabe.</summary>
-        public static void Left(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
-        {
-            if (string.IsNullOrEmpty(s) || w <= 0) return;
-            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, LineFlags | TextFormatFlags.Left | clip);
-        }
+        public static void Left(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Raw(g, Lang.T(s), f, c, x, y, w, h); }
 
-        public static void Right(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
-        {
-            if (string.IsNullOrEmpty(s) || w <= 0) return;
-            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, LineFlags | TextFormatFlags.Right | clip);
-        }
+        /// <summary>Como Left, sin traducir: lo que ya se tradujo antes de cortarlo y el registro técnico, que siempre está en español.</summary>
+        public static void Raw(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Line(g, s, f, c, x, y, w, h, TextFormatFlags.Left); }
 
-        public static void Center(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
+        public static void Right(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Line(g, Lang.T(s), f, c, x, y, w, h, TextFormatFlags.Right); }
+
+        public static void Center(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Line(g, Lang.T(s), f, c, x, y, w, h, TextFormatFlags.HorizontalCenter); }
+
+        private static void Line(Graphics g, string s, Font f, Color c, int x, int y, int w, int h, TextFormatFlags side)
         {
             if (string.IsNullOrEmpty(s) || w <= 0) return;
-            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, LineFlags | TextFormatFlags.HorizontalCenter | clip);
+            if (Cut != null && RawW(s, f) > w) Cut.Add(s);
+            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, LineFlags | side | clip);
         }
 
         public static void Left(Graphics g, string s, Font f, Color c, Rectangle r) { Left(g, s, f, c, r.X, r.Y, r.Width, r.Height); }
         public static void Center(Graphics g, string s, Font f, Color c, Rectangle r) { Center(g, s, f, c, r.X, r.Y, r.Width, r.Height); }
 
-        /// <summary>Texto en varias líneas (corta por palabras), alineado arriba a la izquierda.</summary>
-        public static void Wrap(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
+        /// <summary>En una línea o, si no cabe, en dos (con puntos suspensivos si tampoco); centrado en vertical.</summary>
+        public static void LeftFit(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
         {
-            if (string.IsNullOrEmpty(s) || w <= 0) return;
-            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, BaseFlags | TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.Top | clip);
+            if (W(s, f) <= w) { Left(g, s, f, c, x, y, w, h); return; }
+            int th = Math.Min(WrapH(s, f, w), 2 * LineH(f));
+            Block(g, s, f, c, x, y + (h - th) / 2, w, th, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
 
-        public static void WrapCenter(Graphics g, string s, Font f, Color c, int x, int y, int w, int h)
+        /// <summary>Lo que hay que añadir al alto de una línea para que LeftFit pueda escribir el texto en dos.</summary>
+        public static int FitExtra(string s, Font f, int w) { return W(s, f) <= w ? 0 : LineH(f); }
+
+        /// <summary>Texto en varias líneas (corta por palabras), alineado arriba a la izquierda.</summary>
+        public static void Wrap(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Block(g, s, f, c, x, y, w, h, TextFormatFlags.Left); }
+
+        public static void WrapCenter(Graphics g, string s, Font f, Color c, int x, int y, int w, int h) { Block(g, s, f, c, x, y, w, h, TextFormatFlags.HorizontalCenter); }
+
+        private static void Block(Graphics g, string s, Font f, Color c, int x, int y, int w, int h, TextFormatFlags side)
         {
             if (string.IsNullOrEmpty(s) || w <= 0) return;
-            TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h), c, BaseFlags | TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | clip);
+            if (Cut != null && WrapH(s, f, w) > h) Cut.Add(Lang.T(s));
+            TextRenderer.DrawText(g, Lang.T(s), f, new Rectangle(x, y, w, h), c, BaseFlags | TextFormatFlags.WordBreak | side | TextFormatFlags.Top | clip);
         }
 
         // Medir sin un Graphics añade un relleno de varios píxeles aunque se pida NoPadding: siempre se mide sobre este.
@@ -150,8 +165,13 @@ namespace TweakLedger.UI
         private static readonly Dictionary<Font, Dictionary<string, int>> WidthCache = new Dictionary<Font, Dictionary<string, int>>();
         private static readonly Dictionary<Font, Dictionary<string, int>> HeightCache = new Dictionary<Font, Dictionary<string, int>>();
 
+        /// <summary>Olvida lo medido: al cambiar de letra, las medidas de la anterior ya no sirven.</summary>
+        public static void ForgetSizes() { WidthCache.Clear(); HeightCache.Clear(); }
+
         /// <summary>Ancho de una línea de texto (con caché).</summary>
-        public static int W(string s, Font f)
+        public static int W(string s, Font f) { return RawW(Lang.T(s), f); }
+
+        private static int RawW(string s, Font f)
         {
             if (string.IsNullOrEmpty(s)) return 0;
             Dictionary<string, int> d;
@@ -168,6 +188,7 @@ namespace TweakLedger.UI
         public static int WrapH(string s, Font f, int width)
         {
             if (string.IsNullOrEmpty(s) || width <= 0) return 0;
+            s = Lang.T(s);
             Dictionary<string, int> d;
             if (!HeightCache.TryGetValue(f, out d)) { d = new Dictionary<string, int>(); HeightCache[f] = d; }
             string key = width + "|" + s;
@@ -179,10 +200,14 @@ namespace TweakLedger.UI
             return h;
         }
 
-        public static int LineH(Font f) { return f.Height; }
+        /// <summary>Alto de una línea. Font.Height se queda corto con la letra del chino y con algunas escalas: por eso también se mide.</summary>
+        public static int LineH(Font f)
+        {
+            return Math.Max(f.Height, TextRenderer.MeasureText(Meter, "Ag", f, new Size(8000, 200), BaseFlags | TextFormatFlags.SingleLine).Height);
+        }
 
         /// <summary>Ancho de un espacio entre dos palabras (medir una cadena que acaba en espacio no es fiable).</summary>
-        public static int SpaceW(Font f) { return Math.Max(1, W("a a", f) - W("aa", f)); }
+        public static int SpaceW(Font f) { return Math.Max(1, RawW("a a", f) - RawW("aa", f)); }
 
         /// <summary>Dibuja el separador " · " en (x, y) y devuelve el ancho que ocupa con sus dos espacios.</summary>
         public static int MidDot(Graphics g, Font f, Color c, int x, int y, int h)
@@ -213,6 +238,7 @@ namespace TweakLedger.UI
         /// <summary>Texto grande con GDI+ (la cifra de 24 pt), con su caja arriba a la izquierda en (x, y). Devuelve el ancho.</summary>
         public static int Big(Graphics g, string s, Font f, Color c, float x, float y)
         {
+            s = Lang.T(s);
             using (SolidBrush b = new SolidBrush(c)) g.DrawString(s, f, b, x, y, IconFormat);
             return (int)Math.Ceiling(g.MeasureString(s, f, PointF.Empty, IconFormat).Width);
         }
@@ -231,17 +257,21 @@ namespace TweakLedger.UI
             Icon(g, code, px, c, r.X + (r.Width - s) / 2f, r.Y + (r.Height - s) / 2f);
         }
 
-        /// <summary>Corta un texto monoespaciado por caracteres para que quepa en el ancho dado (rutas y comandos sin espacios).</summary>
+        /// <summary>
+        /// Corta un texto monoespaciado por caracteres para que quepa en el ancho dado (rutas y comandos sin espacios). No lo traduce, y
+        /// los trozos se dibujan con Raw.
+        /// </summary>
         public static List<string> MonoWrap(string s, int width)
         {
             List<string> lines = new List<string>();
             if (string.IsNullOrEmpty(s)) { lines.Add(""); return lines; }
-            int cw = Math.Max(1, W("0000000000", Tk.FMono) / 10);
-            int per = Math.Max(8, width / cw);
+            int cw = Math.Max(1, RawW("0000000000", Tk.FMono) / 10);
+            int columns = Math.Max(8, width / cw);
             foreach (string raw in s.Replace("\r", "").Split('\n'))
             {
                 string t = raw;
-                while (t.Length > per)
+                int per;
+                while ((per = Fmt.Fit(t, columns)) < t.Length)
                 {
                     int cut = t.LastIndexOfAny(new[] { ' ', '\\', '/' }, per - 1, Math.Min(per - 1, 24));
                     if (cut < per / 2) cut = per - 1;

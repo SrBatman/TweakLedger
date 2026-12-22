@@ -153,6 +153,16 @@ namespace TweakLedger.UI
             return Gfx.W(r.Sub, Tk.FBody) + Tk.S(2) <= TextWidth(r);
         }
 
+        /// <summary>
+        /// Lo que crece la fila para escribir la segunda línea en dos cuando no cabe en una. Solo las que no se despliegan: en las
+        /// demás, el texto entero ya está en el detalle.
+        /// </summary>
+        private int SubExtra(Row r)
+        {
+            if (r.Expandable || string.IsNullOrEmpty(r.Sub) || !string.IsNullOrEmpty(r.Error) || !string.IsNullOrEmpty(r.SubTail)) return 0;
+            return Gfx.FitExtra(r.Sub, Tk.FBody, TextWidth(r) - Tk.S(2));
+        }
+
         private void FillRowBg(Graphics g, Row r, int y, Color c)
         {
             int top = y + (r.First ? 1 : 0);
@@ -347,7 +357,9 @@ namespace TweakLedger.UI
                 return;
             }
             Color subC = r.Dim ? Tk.T3 : Tk.T2;
-            if (string.IsNullOrEmpty(r.SubTail)) Gfx.Left(g, r.Sub, Tk.FBody, subC, textX, sy, textW, sh);
+            int extra = r.MainH - Tk.S(Tk.RowH);
+            if (extra > 0) Gfx.LeftFit(g, r.Sub, Tk.FBody, subC, textX, sy, textW, sh + extra);
+            else if (string.IsNullOrEmpty(r.SubTail)) Gfx.Left(g, r.Sub, Tk.FBody, subC, textX, sy, textW, sh);
             else
             {
                 int sw = Gfx.W(r.Sub, Tk.FBody);

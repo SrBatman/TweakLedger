@@ -29,6 +29,8 @@ namespace TweakLedger.UI
         {
             if (capturing || screenshotDir == null) return;
             capturing = true;
+            Lang.Missing = new HashSet<string>();
+            List<string> cut = new List<string>();
             List<Shot> shots = BuildShots();
             int index = -1, waited = 0;
             bool prepared = false;
@@ -41,7 +43,7 @@ namespace TweakLedger.UI
                     if (!prepared)
                     {
                         index++;
-                        if (index >= shots.Count) { t.Stop(); Close(); return; }
+                        if (index >= shots.Count) { t.Stop(); SaveTexts("untranslated.txt", Lang.Missing); SaveTexts("cut.txt", cut); Close(); return; }
                         if (shots[index].Prepare != null) shots[index].Prepare();
                         prepared = true;
                         waited = 0;
@@ -52,7 +54,9 @@ namespace TweakLedger.UI
                     if (sh.Ready != null && !sh.Ready() && waited < 9000) return;
                     if (waited < 600) return;
                     prepared = false;
+                    Gfx.Cut = new HashSet<string>();
                     SaveShot(sh.Name);
+                    foreach (string text in Gfx.Cut) cut.Add(sh.Name + ": " + text);
                     if (sh.After != null) sh.After();
                 }
                 catch (Exception ex)
@@ -62,6 +66,17 @@ namespace TweakLedger.UI
                 }
             };
             t.Start();
+        }
+
+        /// <summary>
+        /// Al lado de las capturas, dos listas para revisar un idioma: los textos que se han pintado sin traducción (lo normal es que
+        /// solo sean nombres, rutas y cifras) y los que no han cabido en su sitio.
+        /// </summary>
+        private void SaveTexts(string file, IEnumerable<string> texts)
+        {
+            List<string> lines = new List<string>(texts);
+            lines.Sort(StringComparer.CurrentCulture);
+            File.WriteAllLines(Path.Combine(screenshotDir, file), lines.ConvertAll(s => s.Replace("\n", "\\n")));
         }
 
         private static Shot Make(string name, Action prepare) { Shot s = new Shot(); s.Name = name; s.Prepare = prepare; return s; }
@@ -207,7 +222,7 @@ namespace TweakLedger.UI
             l[l.Count - 1].Ready = gamesReady;
             l.Add(Make("60-dialogo-desinstalar", () => Juegos.GridForShot()));
             l.Add(Make("61-dialogo-desinstalar-pasos", () => { }));
-            l.Add(Make("62-optimizar-busqueda-juegos", () => { Navigate(Optimizar.Key); Optimizar.SearchForShot("pantalla completa"); }));
+            l.Add(Make("62-optimizar-busqueda-juegos", () => { Navigate(Optimizar.Key); Optimizar.SearchForShot(Lang.T("pantalla completa")); }));
             l[l.Count - 1].After = () => Optimizar.SearchForShot("");
             l.Add(Make("63-minimo-juegos", () => { Size = MinimumSize; Navigate(Juegos.Key); Juegos.SampleForShot(true); }));
             l[l.Count - 1].Ready = gamesReady;
@@ -215,6 +230,8 @@ namespace TweakLedger.UI
             l.Add(Make("64-minimo-juego", () => Juegos.OpenFirstForShot()));
             l[l.Count - 1].Ready = gamesReady;
             l[l.Count - 1].After = () => { Size = normal; Juegos.GridForShot(); };
+            l.Add(Make("67-idioma", () => { Navigate(Preferencias.Key); OpenLanguageMenu(sidebar.RectangleToScreen(sidebar.Globe.Bounds)); }));
+            l[l.Count - 1].After = () => menu.CloseMenu();
             return l;
         }
 
@@ -343,7 +360,7 @@ namespace TweakLedger.UI
             }
             if (list.Count > show)
             {
-                Row more = Row.Item("more", "y " + (list.Count - show) + " más", null);
+                Row more = Row.Item("more", Lang.F("y {0} más", list.Count - show), null);
                 more.Clickable = true;
                 d.Items.Add(more);
             }

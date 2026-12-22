@@ -62,7 +62,7 @@ namespace TweakLedger.Core
         {
             rules.Create(Folder);
             string why = WhyNot();
-            if (why != null) throw new IOException("ya hay una carpeta " + Folder + " y no es segura (" + why + "). Cámbiale el nombre y vuelve a intentarlo");
+            if (why != null) throw new IOException(Lang.F("ya hay una carpeta {0} y no es segura ({1}). Cámbiale el nombre y vuelve a intentarlo", Folder, why));
             if (!Outdated) return false;
             string fresh = Exe + ".nuevo";
             OwnExe.CopyTo(fresh);

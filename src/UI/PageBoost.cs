@@ -90,9 +90,9 @@ namespace TweakLedger.UI
                 if (p == null) return;
                 r.Details = new List<Detail>();
                 r.Details.Add(Detail.KeyValue("Proceso", p.Name + ".exe"));
-                r.Details.Add(Detail.Para("Cerrar: " + SegTips[0]));
-                r.Details.Add(Detail.Para("Limitar: " + SegTips[1]));
-                r.Details.Add(Detail.Para("Ignorar: " + SegTips[2]));
+                r.Details.Add(Detail.Para(Lang.F("Cerrar: {0}", SegTips[0])));
+                r.Details.Add(Detail.Para(Lang.F("Limitar: {0}", SegTips[1])));
+                r.Details.Add(Detail.Para(Lang.F("Ignorar: {0}", SegTips[2])));
             };
             List.SegChanged += OnSegChanged;
             List.DisclosureClicked += r =>
@@ -213,20 +213,14 @@ namespace TweakLedger.UI
             if (s.BoostTrimMemory) parts.Add("liberará RAM");
             nothing = parts.Count == 0;
             if (nothing) return "Al activarlo no cambiará nada. Elige una acción para alguna app o marca una opción.";
-            string text = Auto ? "Al abrir un juego: " : "Al activarlo: ";
-            for (int i = 0; i < parts.Count; i++)
-            {
-                if (i > 0) text += i == parts.Count - 1 ? " y " : ", ";
-                text += parts[i];
-            }
-            return text + ".";
+            return Lang.F(Auto ? "Al abrir un juego: {0}." : "Al activarlo: {0}.", Lang.And(parts));
         }
 
         /// <summary>"Desde las 21:04 · 2 apps cerradas · 6 limitadas" (también para el bloque de Inicio).</summary>
         public string ActiveSummary()
         {
             List<string> parts = new List<string>();
-            if (App.AutoOwned && !string.IsNullOrEmpty(App.AutoGame)) parts.Add("Se desactivará al cerrar " + App.AutoGame);
+            if (App.AutoOwned && !string.IsNullOrEmpty(App.AutoGame)) parts.Add(Lang.F("Se desactivará al cerrar {0}", App.AutoGame));
             DateTime since;
             if (Copy.TryParseStamp(App.Recall("boostSince", ""), out since)) parts.Add(Copy.Since(since));
             int c, l;
@@ -234,7 +228,7 @@ namespace TweakLedger.UI
             int.TryParse(App.Recall("boostLimited", "0"), out l);
             parts.Add(Copy.N(c, "{0} app cerrada", "{0} apps cerradas"));
             parts.Add(Copy.N(l, "{0} limitada", "{0} limitadas"));
-            return string.Join(" · ", parts.ToArray());
+            return Lang.Join(" · ", parts);
         }
 
         private const string ActiveCaption = "Al desactivarlo vuelve tu plan de energía y las apps limitadas recuperan su prioridad. Las apps cerradas no se abren de nuevo.";
@@ -245,8 +239,7 @@ namespace TweakLedger.UI
             if (working) return "";
             if (!Active) return InactiveSummary(out nothing);
             string s = ActiveSummary();
-            if (UserSettings.Current.BoostPowerPlan) s += " · plan de alto rendimiento";
-            return s;
+            return UserSettings.Current.BoostPowerPlan ? Lang.F("{0} · plan de alto rendimiento", s) : s;
         }
 
         private int CardTextWidth(int cw)
@@ -291,7 +284,7 @@ namespace TweakLedger.UI
             }
 
             string headline = working ? (active ? "Desactivando Game Boost…" : "Activando Game Boost…")
-                            : (active ? (problems > 0 ? "Game Boost está activo, con " + Copy.N(problems, "{0} aviso", "{0} avisos") : "Game Boost está activo")
+                            : (active ? ActiveTitle()
                                       : (Auto ? "Game Boost espera a que abras un juego" : "Game Boost está desactivado"));
             int tx = card.X + Tk.S(80);
             Gfx.Left(g, headline, Tk.FTitle, Tk.T1, tx, card.Y + Tk.S(24), textW, Tk.S(Tk.TitleH));
@@ -338,8 +331,13 @@ namespace TweakLedger.UI
             }
         }
 
-        /// <summary>Cuadrícula de 2 x 2; si una celda quedara por debajo de 330 px, cuatro filas apiladas.</summary>
-        private static bool OptStacked(int cw) { return cw / 2 < Tk.S(330); }
+        /// <summary>Dos columnas; si algún texto no cabe en la suya (depende del idioma y del ancho), una sola.</summary>
+        private static bool OptStacked(int cw)
+        {
+            int room = cw / 2 - Tk.S(Tk.Check) - Tk.S(40);      // 16 de margen a cada lado y 8 entre la casilla y el texto
+            Predicate<string> title = s => Gfx.W(s, Tk.FRow) > room, help = s => Gfx.W(s, Tk.FCap) > room;
+            return Array.Exists(OptLabel, title) || Array.Exists(OptHelp, help) || Array.Exists(AutoLabel, title) || Array.Exists(AutoHelp, help);
+        }
 
         private int MeasureOptions(int cw) { return OptStacked(cw) ? 4 * Tk.S(52) : 2 * Tk.S(Tk.RowH); }
 
@@ -365,6 +363,16 @@ namespace TweakLedger.UI
         // ------------------------------------------------------------------ automático
 
         private static readonly string[] AutoLabel = { "Activarlo solo al abrir un juego", BoostAuto.AutostartTitle };
+        private static readonly string[] AutoHelp =
+        {
+            "Y se desactiva solo al cerrarlo.", "Sin ventana, junto al reloj.",
+            "Su tarea no está como debe: márcala de nuevo.", "No disponible con esta cuenta de Windows."
+        };
+
+        private string ActiveTitle()
+        {
+            return problems > 0 ? Copy.N(problems, "Game Boost está activo, con {0} aviso", "Game Boost está activo, con {0} avisos") : "Game Boost está activo";
+        }
 
         private int MeasureAuto(int cw) { return OptStacked(cw) ? 2 * Tk.S(52) : Tk.S(Tk.RowH); }
 
@@ -375,14 +383,13 @@ namespace TweakLedger.UI
             bool stacked = OptStacked(r.Width);
             int rowH = Tk.S(stacked ? 52 : Tk.RowH), half = r.Width / 2;
             bool can = !im.Locked && App.CanChange, auto = Auto;
-            im.Check("auto0", r.X + Tk.S(16), r.Y + (rowH - Tk.S(38)) / 2, AutoLabel[0], "Y se desactiva solo al cerrarlo.", auto, can, null);
+            im.Check("auto0", r.X + Tk.S(16), r.Y + (rowH - Tk.S(38)) / 2, AutoLabel[0], AutoHelp[0], auto, can, null);
 
             // Abrir con Windows: es un ajuste del diario (se ve y se revierte también en Historial); su estado viene del análisis.
             TweakState st = App.StateOf(BoostAuto.TweakId);
             bool known = App.States.ContainsKey(BoostAuto.TweakId), unavailable = st == TweakState.NotAvailable;
-            string help = st == TweakState.Partial ? "Su tarea no está como debe: márcala de nuevo."
-                        : (unavailable ? "No disponible con esta cuenta de Windows." : "Sin ventana, junto al reloj.");
-            string tip = unavailable ? autostartWhy : (auto ? null : "Marca primero «" + AutoLabel[0] + "».");
+            string help = AutoHelp[st == TweakState.Partial ? 2 : (unavailable ? 3 : 1)];
+            string tip = unavailable ? autostartWhy : (auto ? null : Lang.F("Marca primero «{0}».", AutoLabel[0]));
             int cx = stacked ? r.X : r.X + half, cy = stacked ? r.Y + rowH : r.Y;
             if (stacked) Gfx.HLine(g, Tk.BorderSubtle, r.X + 1, r.Right - 1, cy);
             else Gfx.VLine(g, Tk.BorderSubtle, r.X + half, r.Y + 1, r.Bottom - 1);
@@ -392,8 +399,9 @@ namespace TweakLedger.UI
         private Row AutoGamesRow()
         {
             int custom = BoostAuto.CustomGames().Count;
-            Row r = Row.Item("auto-games", "Juegos que lo activan",
-                "Los " + GameProfiles.Defs.Count + " juegos que TweakLedger conoce" + (custom > 0 ? " y " + Copy.N(custom, "{0} que añadiste", "{0} que añadiste") : "") + ".");
+            int known = GameProfiles.Defs.Count;
+            Row r = Row.Item("auto-games", "Juegos que lo activan", custom == 0 ? Lang.F("Los {0} juegos que TweakLedger conoce.", known)
+                : Lang.F("Los {0} juegos que TweakLedger conoce y {1} que añadiste.", known, custom));
             r.Expandable = true;
             return r;
         }
@@ -404,7 +412,7 @@ namespace TweakLedger.UI
             List<string> names = new List<string>();
             foreach (GameDef g in GameProfiles.Defs) names.Add(g.Name);
             d.Add(Detail.Heading("Juegos que TweakLedger conoce"));
-            d.Add(Detail.Para(string.Join(", ", names.ToArray()) + ". Se reconocen por su proceso, estén donde estén instalados."));
+            d.Add(Detail.Para(Lang.F("{0}. Se reconocen por su proceso, estén donde estén instalados.", Lang.Join(", ", names))));
             List<string> custom = BoostAuto.CustomGames();
             d.Add(Detail.Heading("Añadidos por ti"));
             if (custom.Count == 0) d.Add(Detail.Para("Ninguno. Elige el archivo .exe de cualquier otro juego y también activará Game Boost."));
@@ -413,7 +421,7 @@ namespace TweakLedger.UI
             r.Details = d;
             r.Links = new List<RowAction>();
             r.Links.Add(new RowAction("add-game", "Añadir un juego…"));
-            foreach (string exe in custom) r.Links.Add(new RowAction("del-game:" + exe, "Quitar " + exe));
+            foreach (string exe in custom) r.Links.Add(new RowAction("del-game:" + exe, Lang.F("Quitar {0}", exe)));
         }
 
         private void AddGame()
@@ -421,13 +429,13 @@ namespace TweakLedger.UI
             if (Ui.Static) return;
             using (System.Windows.Forms.OpenFileDialog d = new System.Windows.Forms.OpenFileDialog())
             {
-                d.Title = "Elige el programa del juego";
-                d.Filter = "Programas (*.exe)|*.exe";
+                d.Title = Lang.T("Elige el programa del juego");
+                d.Filter = Lang.T("Programas") + " (*.exe)|*.exe";
                 d.CheckFileExists = true;
                 if (d.ShowDialog(App) != System.Windows.Forms.DialogResult.OK) return;
                 string why = BoostAuto.AddGame(d.FileName);
                 if (why != null) { App.ToastMsg(why); return; }
-                App.ToastMsg("Añadido: " + Path.GetFileName(d.FileName));
+                App.ToastMsg(Lang.F("Añadido: {0}", Path.GetFileName(d.FileName)));
             }
             Rebuild();
             LoadApps();
@@ -464,8 +472,9 @@ namespace TweakLedger.UI
             r.Data = p;
             if (p.Running)
             {
-                r.Sub = Copy.N(p.Count, "{0} proceso", "{0} procesos");
-                if (p.WorkingSet >= 1L << 30) r.SubTail = Copy.Size(p.WorkingSet); else r.Sub += " · " + Copy.Size(p.WorkingSet);
+                string count = Copy.N(p.Count, "{0} proceso", "{0} procesos"), size = Copy.Size(p.WorkingSet);
+                r.Sub = p.WorkingSet >= 1L << 30 ? count : Lang.F("{0} · {1}", count, size);
+                if (p.WorkingSet >= 1L << 30) r.SubTail = size;
             }
             else r.Sub = "No está abierta";
             if (active)
@@ -540,9 +549,9 @@ namespace TweakLedger.UI
             if (apps != null)
             {
                 bool cores = UserSettings.Current.BoostAffinity && coresAvailable;
-                rows.Add(Row.Foot((cores ? "Limitar baja la prioridad de los procesos secundarios de una app y los deja en los núcleos más lentos."
-                                         : "Limitar solo baja la prioridad de los procesos secundarios de una app.") +
-                                  " Abre el juego desde su lanzador, no desde una app limitada."));
+                rows.Add(Row.Foot(Lang.Text(cores ? "Limitar baja la prioridad de los procesos secundarios de una app y los deja en los núcleos más lentos."
+                                                  : "Limitar solo baja la prioridad de los procesos secundarios de una app.",
+                                            "Abre el juego desde su lanzador, no desde una app limitada.")));
                 if (small.Count > 0)
                 {
                     rows.Add(Row.Disclose("small", Copy.N(small.Count, "Mostrar {0} proceso pequeño", "Mostrar {0} procesos pequeños"), showSmall));
@@ -718,7 +727,7 @@ namespace TweakLedger.UI
             HashSet<string> confirmed = Confirmed();
             BoostResult res = null;
             working = true;
-            bool started = App.RunTask("Activando Game Boost para " + game + "…", ctx => { res = GameBoost.Activate(UserSettings.Current, confirmed); }, ctx =>
+            bool started = App.RunTask(Lang.F("Activando Game Boost para {0}…", game), ctx => { res = GameBoost.Activate(UserSettings.Current, confirmed); }, ctx =>
             {
                 bool ok = FinishActivate(ctx, res);
                 if (done != null) done(ok);
@@ -755,7 +764,7 @@ namespace TweakLedger.UI
             }
             else
             {
-                App.SetDetails(problems > 0 ? "Game Boost está activo, con " + Copy.N(problems, "{0} aviso", "{0} avisos") : "Game Boost está activo", lines);
+                App.SetDetails(ActiveTitle(), lines);
                 App.HideActivity();
             }
             LoadApps();
@@ -787,8 +796,8 @@ namespace TweakLedger.UI
                 else
                 {
                     App.HideActivity();
-                    string what = closedGame != null ? "Game Boost desactivado al cerrar " + closedGame + "." : "Game Boost desactivado.";
-                    App.ToastMsg(plan ? what + " Volvió tu plan de energía." : what);
+                    string what = closedGame != null ? Lang.F("Game Boost desactivado al cerrar {0}.", closedGame) : "Game Boost desactivado.";
+                    App.ToastMsg(plan ? Lang.F("{0} Volvió tu plan de energía.", what) : what);
                 }
                 LoadApps();
                 if (done != null) done(ctx.Error == null && res != null);

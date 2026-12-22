@@ -43,6 +43,8 @@ namespace TweakLedger.Tweaks
     {
         public string Os = "", Cpu = "", Gpu = "", GpuDriver = "", Ram = "", RamDetail = "", Board = "", Bios = "";
         public string Network = "", Disks = "", Monitors = "", PowerPlan = "";
+        /// <summary>Cada letra de unidad con el tipo de su disco: "C: SSD NVMe".</summary>
+        public List<string> Drives = new List<string>();
         public string FortniteDir, ValorantDir;
         public bool IsNvidia, IsX3D;
         /// <summary>Datos del equipo con los que se hizo el análisis.</summary>
@@ -56,24 +58,24 @@ namespace TweakLedger.Tweaks
         public string ToText()
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("==== TweakLedger - Análisis del sistema (" + Fmt.Now() + ") ====");
-            sb.AppendLine("Sistema:   " + Os);
-            sb.AppendLine("CPU:       " + Cpu);
-            sb.AppendLine("GPU:       " + Gpu + "  (driver " + GpuDriver + ")");
-            sb.AppendLine("RAM:       " + Ram);
-            sb.AppendLine("           " + RamDetail);
-            sb.AppendLine("Placa:     " + Board + "  BIOS " + Bios);
-            sb.AppendLine("Red:       " + Network);
-            sb.AppendLine("Discos:    " + Disks);
-            sb.AppendLine("Monitores: " + Monitors);
-            sb.AppendLine("Energía:   " + PowerPlan);
-            sb.AppendLine("Fortnite:  " + (FortniteDir ?? "no encontrado"));
-            sb.AppendLine("Valorant:  " + (ValorantDir ?? "no encontrado"));
+            sb.AppendLine(Lang.Say("==== TweakLedger - Análisis del sistema ({0}) ====", Fmt.Now()));
+            sb.AppendLine(Fmt.Row("Sistema:", Os));
+            sb.AppendLine(Fmt.Row("CPU:", Cpu));
+            sb.AppendLine(Fmt.Row("GPU:", Lang.F("{0}  (driver {1})", Gpu, GpuDriver)));
+            sb.AppendLine(Fmt.Row("RAM:", Ram));
+            sb.AppendLine(Fmt.Row("", RamDetail));
+            sb.AppendLine(Fmt.Row("Placa:", Board + "  BIOS " + Bios));
+            sb.AppendLine(Fmt.Row("Red:", Network));
+            sb.AppendLine(Fmt.Row("Discos:", Disks));
+            sb.AppendLine(Fmt.Row("Monitores:", Monitors));
+            sb.AppendLine(Fmt.Row("Energía:", PowerPlan));
+            sb.AppendLine(Fmt.Row("Fortnite:", FortniteDir ?? "no encontrado"));
+            sb.AppendLine(Fmt.Row("Valorant:", ValorantDir ?? "no encontrado"));
             sb.AppendLine();
             foreach (Finding f in Findings)
             {
-                sb.AppendLine("[" + Finding.SeverityText(f.Severity) + "] " + f.Title);
-                if (!string.IsNullOrEmpty(f.Detail)) sb.AppendLine("    " + f.Detail.Replace("\n", "\n    "));
+                sb.AppendLine("[" + Lang.T(Finding.SeverityText(f.Severity)) + "] " + Lang.T(f.Title));
+                if (!string.IsNullOrEmpty(f.Detail)) sb.AppendLine("    " + Lang.T(f.Detail).Replace("\n", "\n    "));
             }
             if (Equip != null)
             {
@@ -316,7 +318,7 @@ namespace TweakLedger.Tweaks
             r.Os = hw.OsCaption + (hw.DisplayVersion.Length > 0 ? " " + hw.DisplayVersion : "") + " (build " + hw.OsBuild.ToString(CultureInfo.InvariantCulture) + ")";
 
             // ---- CPU
-            r.Cpu = hw.CpuName + "  (" + hw.Cores + " núcleos / " + hw.Threads + " hilos)";
+            r.Cpu = Lang.F("{0}  ({1} núcleos / {2} hilos)", hw.CpuName, hw.Cores, hw.Threads);
             r.IsX3D = hw.IsX3D;
 
             // ---- GPU
@@ -349,7 +351,8 @@ namespace TweakLedger.Tweaks
                 if (ramDet.Length > 0) ramDet.Append(" | ");
                 ramDet.Append(Str(mo, "DeviceLocator") + ": " + (cap / (1L << 30)) + " GB " + part);
             }
-            r.Ram = (totalRam / (1L << 30)) + " GB en " + modules + " módulos @ " + configured + " MHz" + (rated > 0 ? " (módulos de " + rated + " MHz)" : "");
+            r.Ram = Lang.N(modules, "{0} GB en {1} módulo a {2} MHz{3}", "{0} GB en {1} módulos a {2} MHz{3}", totalRam / (1L << 30), modules, configured,
+                rated > 0 ? Lang.F(" (módulos de {0} MHz)", rated) : "");
             r.RamDetail = ramDet.ToString();
             bool slowRam = rated > 0 && configured > 0 && rated - configured >= 200;
             if (slowRam && !hw.IsLaptop)
@@ -358,27 +361,30 @@ namespace TweakLedger.Tweaks
                 bool mixedKits = parts.Count > 1 || sizes.Count > 1;
                 bool amd = hw.CpuVendor == HardwareInfo.CpuAmd;
                 bool ddr4 = rated <= 4400;
-                string profile = amd ? "el perfil de memoria (según la placa se llama DOCP, EXPO, A-XMP o XMP)" : "el perfil XMP de la memoria";
-                string four = modules >= 4
-                    ? "\nCon 4 módulos el perfil de " + rated + " MHz no siempre es estable: si el PC no arranca o da errores, prueba " + (rated - 200) +
-                      " MHz o sube un poco el voltaje de la memoria hasta el que indica el kit" + (ddr4 ? " (normalmente 1.35 V en DDR4)" : "") + "." +
-                      (mixedKits ? " Tienes kits mezclados (" + modules + " módulos de distinta capacidad o modelo). Alternativa: deja solo los 2 módulos más grandes en las " +
-                                   "ranuras que recomienda el manual de la placa (normalmente A2 y B2); con 2 módulos el perfil suele ser estable." : "")
-                    : "";
+                string four = null;
+                if (modules >= 4)
+                    four = Lang.Text(
+                        Lang.F("Con 4 módulos el perfil de {0} MHz no siempre es estable: si el PC no arranca o da errores, prueba {1} MHz o sube un poco el voltaje de " +
+                               "la memoria hasta el que indica el kit{2}.", rated, rated - 200, ddr4 ? " (normalmente 1.35 V en DDR4)" : ""),
+                        mixedKits ? Lang.F("Tienes kits mezclados ({0} módulos de distinta capacidad o modelo). Alternativa: deja solo los 2 módulos más grandes en las " +
+                                           "ranuras que recomienda el manual de la placa (normalmente A2 y B2); con 2 módulos el perfil suele ser estable.", modules) : null);
                 Finding slow = new Finding(Severity.Importante,
-                    "La RAM funciona a " + configured + " MHz pero tus módulos son de " + rated + " MHz",
-                    "Mejora gratuita desde la BIOS (Supr o F2 al encender): activa " + profile + ". " +
-                    "Más ancho de banda y menos latencia de memoria mejoran sobre todo los FPS mínimos." +
-                    (hw.IsX3D ? " Los Ryzen X3D dependen menos de la RAM por su caché grande: espera una mejora moderada." : "") +
-                    (amd && ddr4 ? "\nEn placas AM4 deja FCLK en 1:1 con la memoria (FCLK = MHz/2, por ejemplo 1600 MHz para 3200)." : "") + four +
-                    "\nComprueba la estabilidad con TestMem5 u OCCT (30-60 min) y revisa que no aparezcan errores WHEA (Visor de eventos, ID 19).");
+                    Lang.F("La RAM funciona a {0} MHz pero tus módulos son de {1} MHz", configured, rated),
+                    Lang.Lines(
+                        Lang.Text(amd ? "Mejora gratuita desde la BIOS (Supr o F2 al encender): activa el perfil de memoria (según la placa se llama DOCP, EXPO, A-XMP o XMP)."
+                                      : "Mejora gratuita desde la BIOS (Supr o F2 al encender): activa el perfil XMP de la memoria.",
+                            "Más ancho de banda y menos latencia de memoria mejoran sobre todo los FPS mínimos.",
+                            hw.IsX3D ? "Los Ryzen X3D dependen menos de la RAM por su caché grande: espera una mejora moderada." : null),
+                        amd && ddr4 ? "En placas AM4 deja FCLK en 1:1 con la memoria (FCLK = MHz/2, por ejemplo 1600 MHz para 3200)." : null,
+                        four,
+                        "Comprueba la estabilidad con TestMem5 u OCCT (30-60 min) y revisa que no aparezcan errores WHEA (Visor de eventos, ID 19)."));
                 slow.Page = EquipmentReport.PageKey;      // la página Equipo trae los pasos de la BIOS de cada marca
                 slow.Anchor = "ram-profile";
                 F.Add(slow);
             }
             else if (configured > 0 && !slowRam)
             {
-                F.Add(new Finding(Severity.Correcto, "RAM a " + configured + " MHz", "La memoria ya funciona a su velocidad nominal."));
+                F.Add(new Finding(Severity.Correcto, Lang.F("RAM a {0} MHz", configured), "La memoria ya funciona a su velocidad nominal."));
             }
 
             // ---- Placa / BIOS
@@ -391,10 +397,10 @@ namespace TweakLedger.Tweaks
                 int year;
                 if (rd.Length >= 4 && int.TryParse(rd.Substring(0, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out year) && DateTime.Now.Year - year >= 2)
                 {
-                    F.Add(new Finding(Severity.Sugerencia, "BIOS de " + year,
-                        "Busca una versión más reciente en la web del fabricante de tu " + (hw.IsLaptop ? "portátil" : "placa base") +
-                        ": suelen mejorar la estabilidad de la memoria y la compatibilidad con procesadores nuevos. Actualízala siguiendo las instrucciones del fabricante." +
-                        (GenericBoardName(r.Board) ? " Tu placa no informa de su modelo (equipo de marca): busca por el modelo del PC." : "")));
+                    F.Add(new Finding(Severity.Sugerencia, Lang.F("BIOS de {0}", year),
+                        Lang.Text(hw.IsLaptop ? "Busca una versión más reciente en la web del fabricante de tu portátil." : "Busca una versión más reciente en la web del fabricante de tu placa base.",
+                            "Las más recientes suelen mejorar la estabilidad de la memoria y la compatibilidad con procesadores nuevos. Actualízala siguiendo las instrucciones del fabricante.",
+                            GenericBoardName(r.Board) ? "Tu placa no informa de su modelo (equipo de marca): busca por el modelo del PC." : null)));
                 }
             }
 
@@ -408,50 +414,50 @@ namespace TweakLedger.Tweaks
 
             // ---- Pantallas
             r.DisplayList = Displays.List();
-            StringBuilder mon = new StringBuilder();
+            List<string> monitors = new List<string>();
             foreach (DisplayInfo d in r.DisplayList)
             {
-                if (mon.Length > 0) mon.Append(" | ");
-                mon.Append((d.Primary ? "[Principal] " : "") + d.Width + "x" + d.Height + " @ " + d.Hz + " Hz (max " + d.MaxHz + ")");
+                monitors.Add(Lang.F(d.Primary ? "[Principal] {0}x{1} @ {2} Hz (max {3})" : "{0}x{1} @ {2} Hz (max {3})", d.Width, d.Height, d.Hz, d.MaxHz));
                 if (d.MaxHz > d.Hz)
                 {
                     F.Add(new Finding(d.Primary ? Severity.Critico : Severity.Importante,
-                        (d.Primary ? "Monitor principal" : "Monitor secundario") + " a " + d.Hz + " Hz, soporta " + d.MaxHz + " Hz",
-                        "Activa el ajuste 'Monitores a su frecuencia máxima' en Optimizar (o Configuración > Pantalla > Pantalla avanzada). " +
-                        (d.Primary ? "Jugar a menos Hz de los que da tu monitor desperdicia FPS y aumenta la latencia visual." :
-                                     "Monitores con Hz distintos pueden provocar microtirones en ventana sin bordes.")));
+                        Lang.F(d.Primary ? "Monitor principal a {0} Hz, soporta {1} Hz" : "Monitor secundario a {0} Hz, soporta {1} Hz", d.Hz, d.MaxHz),
+                        Lang.Text("Activa el ajuste 'Monitores a su frecuencia máxima' en Optimizar (o Configuración > Pantalla > Pantalla avanzada).",
+                            d.Primary ? "Jugar a menos Hz de los que da tu monitor desperdicia FPS y aumenta la latencia visual."
+                                      : "Monitores con Hz distintos pueden provocar microtirones en ventana sin bordes.")));
                 }
                 else if (d.Primary)
                 {
-                    F.Add(new Finding(Severity.Correcto, "Monitor principal a " + d.Hz + " Hz (máximo)", ""));
+                    F.Add(new Finding(Severity.Correcto, Lang.F("Monitor principal a {0} Hz (máximo)", d.Hz), ""));
                 }
             }
-            r.Monitors = mon.ToString();
+            r.Monitors = Lang.Join(" | ", monitors);
 
             // ---- Discos y ubicacion de juegos
             char systemDrive = 'C';
             try { systemDrive = char.ToUpperInvariant(Environment.SystemDirectory[0]); } catch { }
             Dictionary<char, string> media = Storage.DriveMediaTypes();
-            StringBuilder dsk = new StringBuilder();
+            List<string> disks = new List<string>();
             foreach (KeyValuePair<char, string> kv in media)
             {
-                if (dsk.Length > 0) dsk.Append(" | ");
-                dsk.Append(kv.Key + ": " + kv.Value);
+                string disk = Lang.F("{0}: {1}", kv.Key, kv.Value);
+                r.Drives.Add(disk);
                 try
                 {
                     DriveInfo di = new DriveInfo(kv.Key.ToString());
                     if (di.IsReady)
                     {
-                        dsk.Append(" (" + Fmt.Bytes(di.AvailableFreeSpace) + " libres)");
+                        disk = Lang.F("{0}: {1} ({2} libres)", kv.Key, kv.Value, Fmt.Bytes(di.AvailableFreeSpace));
                         double pct = di.AvailableFreeSpace * 100.0 / Math.Max(1, di.TotalSize);
                         if (kv.Key == systemDrive && pct < 12)
-                            F.Add(new Finding(Severity.Importante, "Poco espacio libre en " + systemDrive + ": (" + pct.ToString("0", CultureInfo.InvariantCulture) + "%)",
+                            F.Add(new Finding(Severity.Importante, Lang.F("Poco espacio libre en {0}: ({1}%)", systemDrive, pct.ToString("0", CultureInfo.InvariantCulture)),
                                 "Deja al menos un 15% libre en el disco de Windows para que mantenga su velocidad. Usa la página Limpieza."));
                     }
                 }
                 catch { }
+                disks.Add(disk);
             }
-            r.Disks = dsk.ToString();
+            r.Disks = Lang.Join(" | ", disks);
             r.FortniteDir = GameLocator.FortniteDir();
             r.ValorantDir = GameLocator.ValorantDir();
             CheckGameDrive(F, "Fortnite", r.FortniteDir, media);
@@ -461,7 +467,7 @@ namespace TweakLedger.Tweaks
             r.Nic = Nic.FindActive();
             if (r.Nic != null)
             {
-                r.Network = r.Nic.Description + " (" + (r.Nic.SpeedBps / 1000000) + " Mbps) driver " + r.Nic.DriverVersion + " " + r.Nic.DriverDate + " [" + r.Nic.Provider + "]";
+                r.Network = Lang.F("{0} ({1} Mbps) driver {2} {3} [{4}]", r.Nic.Description, r.Nic.SpeedBps / 1000000, r.Nic.DriverVersion, r.Nic.DriverDate, r.Nic.Provider);
                 int year = 0;
                 if (!string.IsNullOrEmpty(r.Nic.DriverDate) && r.Nic.DriverDate.Length >= 4)
                     int.TryParse(r.Nic.DriverDate.Substring(r.Nic.DriverDate.Length - 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out year);
@@ -471,10 +477,10 @@ namespace TweakLedger.Tweaks
                     string d = r.Nic.Description ?? "";
                     string site = d.IndexOf("Realtek", StringComparison.OrdinalIgnoreCase) >= 0 ? " (realtek.com)"
                                 : ((d.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf("Killer", StringComparison.OrdinalIgnoreCase) >= 0) ? " (intel.com)" : "");
-                    F.Add(new Finding(Severity.Importante, "Driver de red genérico de Microsoft del " + year,
-                        "Tu tarjeta usa el driver básico que trae Windows (" + r.Nic.DriverVersion + "). Descarga el driver oficial de '" + d + "' desde la web de su fabricante" + site +
+                    F.Add(new Finding(Severity.Importante, Lang.F("Driver de red genérico de Microsoft del {0}", year),
+                        Lang.F("Tu tarjeta usa el driver básico que trae Windows ({0}). Descarga el driver oficial de '{1}' desde la web de su fabricante{2}" +
                         " o desde la de tu placa o portátil. El driver oficial permite desactivar el ahorro de energía (EEE/Green Ethernet) y suele tener menos latencia y menos picos. " +
-                        "Después vuelve a aplicar los ajustes de Red."));
+                        "Después vuelve a aplicar los ajustes de Red.", r.Nic.DriverVersion, d, site)));
                 }
                 if (r.Nic.Wireless)
                     F.Add(new Finding(Severity.Importante, "Estás jugando por Wi-Fi", "Un cable Ethernet reduce el ping y, sobre todo, los picos (jitter y pérdida de paquetes)."));
@@ -496,23 +502,20 @@ namespace TweakLedger.Tweaks
             r.PowerPlan = PowerPlans.ActiveName();
 
             // ---- Procesos pesados en segundo plano
-            StringBuilder heavy = new StringBuilder();
+            List<string> heavy = new List<string>();
             foreach (ProcInfo p in GameBoost.RunningApps())
-            {
-                if (p.Protected || p.WorkingSet < 400L * 1024 * 1024) continue;
-                if (heavy.Length > 0) heavy.Append(", ");
-                heavy.Append(p.Name + " (" + Fmt.Bytes(p.WorkingSet) + ")");
-            }
-            if (heavy.Length > 0)
+                if (!p.Protected && p.WorkingSet >= 400L * 1024 * 1024) heavy.Add(Lang.F("{0} ({1})", p.Name, Fmt.Bytes(p.WorkingSet)));
+            if (heavy.Count > 0)
                 F.Add(new Finding(Severity.Sugerencia, "Apps pesadas abiertas en segundo plano",
-                    heavy + "\nCiérralas antes de jugar o usa Game Boost. Otro juego abierto o un navegador con muchas pestañas reparten CPU, memoria y GPU con el juego."));
+                    Lang.Lines(Lang.Join(", ", heavy),
+                        "Ciérralas antes de jugar o usa Game Boost. Otro juego abierto o un navegador con muchas pestañas reparten CPU, memoria y GPU con el juego.")));
 
             // ---- Inicio
             int enabledStartup = 0;
             foreach (StartupItem it in StartupManager.List())
                 if (it.Enabled) enabledStartup++;
             if (enabledStartup > 6)
-                F.Add(new Finding(Severity.Sugerencia, enabledStartup + " programas arrancan con Windows",
+                F.Add(new Finding(Severity.Sugerencia, Lang.F("{0} programas arrancan con Windows", enabledStartup),
                     "Revisa la página Arranque y desactiva lo que no uses a diario."));
 
             // ---- Fortnite: modo de ventana
@@ -541,14 +544,14 @@ namespace TweakLedger.Tweaks
             GpuInfo main = hw.MainGpu;
             if (main != null && main.DriverDate.HasValue && (DateTime.Now - main.DriverDate.Value).TotalDays > 365)
             {
-                F.Add(new Finding(Severity.Sugerencia, "El driver de la tarjeta gráfica es de " + main.DriverDate.Value.Year,
-                    "Descarga uno reciente desde " + VendorSite(main.Vendor) + ". Los drivers nuevos traen mejoras para los juegos recientes; si el actual te funciona bien, no es urgente."));
+                F.Add(new Finding(Severity.Sugerencia, Lang.F("El driver de la tarjeta gráfica es de {0}", main.DriverDate.Value.Year),
+                    Lang.F("Descarga uno reciente desde {0}. Los drivers nuevos traen mejoras para los juegos recientes; si el actual te funciona bien, no es urgente.", VendorSite(main.Vendor))));
             }
             if (hw.HasIntegratedAndDedicated && main != null)
             {
                 F.Add(new Finding(Severity.Sugerencia, "El equipo tiene gráfica integrada y gráfica dedicada",
-                    "Comprueba que cada juego usa la dedicada (" + main.Name + "): Configuración > Sistema > Pantalla > Gráficos, elige el juego y marca 'Alto rendimiento'." +
-                    (hw.IsLaptop ? "" : " En un sobremesa, conecta el monitor a la tarjeta gráfica y no a la placa base.")));
+                    Lang.Text(Lang.F("Comprueba que cada juego usa la dedicada ({0}): Configuración > Sistema > Pantalla > Gráficos, elige el juego y marca 'Alto rendimiento'.", main.Name),
+                        hw.IsLaptop ? null : "En un sobremesa, conecta el monitor a la tarjeta gráfica y no a la placa base.")));
             }
             if (hw.IsLaptop)
             {
@@ -560,7 +563,7 @@ namespace TweakLedger.Tweaks
             // ---- Consejos de hardware que solo se hacen a mano
             if (hw.CpuVendor == HardwareInfo.CpuAmd && hw.RyzenSeries >= 5000 && !hw.IsLaptop)
             {
-                F.Add(new Finding(Severity.Sugerencia, HardwareInfo.ShortCpu(hw.CpuName) + ": Curve Optimizer (opcional, avanzado)",
+                F.Add(new Finding(Severity.Sugerencia, Lang.F("{0}: Curve Optimizer (opcional, avanzado)", HardwareInfo.ShortCpu(hw.CpuName)),
                     "Un undervolt con Curve Optimizer negativo baja las temperaturas y mantiene el boost más tiempo (más estabilidad de FPS que FPS extra). " +
                     "Hazlo desde la BIOS si tu placa lo ofrece; las herramientas que lo aplican desde Windows usan un driver que algunos anti-cheats pueden bloquear. " +
                     "Empieza en -10 o -15 y valida con CoreCycler. TweakLedger no lo cambia automáticamente."));
@@ -591,20 +594,20 @@ namespace TweakLedger.Tweaks
                 string vendor = main != null ? main.Vendor : GpuInfo.Other;
                 string lowLag = vendor == GpuInfo.Nvidia ? "NVIDIA Reflex"
                               : (vendor == GpuInfo.Amd ? "AMD Anti-Lag 2 (o Anti-Lag en el driver si el juego no lo trae)" : "el modo de baja latencia del juego, si lo tiene");
-                StringBuilder g = new StringBuilder();
-                g.Append("En cualquier juego competitivo: activa " + lowLag + ", desactiva VSync dentro del juego y usa pantalla completa. " +
-                         "Baja sombras, efectos y posprocesado antes que la resolución.");
-                if (r.FortniteDir != null)
-                    g.Append("\nFortnite: " + (vendor == GpuInfo.Nvidia ? "NVIDIA Reflex = Activado + Impulso, " : "") +
-                             "malla y efectos bajos, hierba y desenfoque desactivados. Compara el modo Rendimiento con DirectX 12 en una repetición " +
-                             "(Rendimiento da más FPS; DirectX 12 puede dar mejores FPS mínimos cuando ya compiló los sombreadores).");
-                if (r.ValorantDir != null)
-                    g.Append("\nValorant: calidades en Bajo, MSAA 2x o ninguno, Viñeta, Bloom, Distorsión y Sombras desactivados" +
-                             (vendor == GpuInfo.Nvidia ? "; prueba Reflex 'Activado' frente a 'Activado + Impulso'" : "") +
-                             ". Renderizado multihilo activado si tu procesador tiene 8 hilos o más.");
-                g.Append("\nSi tu monitor tiene G-SYNC o FreeSync: déjalo activado, con VSync activado en el panel del driver y los FPS limitados unos pocos por debajo de los Hz " +
-                         "(Reflex lo hace solo). Sin sincronía adaptativa: VSync desactivado en todos lados.");
-                F.Add(new Finding(Severity.Sugerencia, "Ajustes recomendados dentro de los juegos", g.ToString()));
+                string fortnite = r.FortniteDir == null ? null
+                    : Lang.F("Fortnite: {0}malla y efectos bajos, hierba y desenfoque desactivados. Compara el modo Rendimiento con DirectX 12 en una repetición " +
+                             "(Rendimiento da más FPS; DirectX 12 puede dar mejores FPS mínimos cuando ya compiló los sombreadores).",
+                             vendor == GpuInfo.Nvidia ? "NVIDIA Reflex = Activado + Impulso, " : "");
+                string valorant = r.ValorantDir == null ? null
+                    : Lang.F("Valorant: calidades en Bajo, MSAA 2x o ninguno, Viñeta, Bloom, Distorsión y Sombras desactivados{0}. " +
+                             "Renderizado multihilo activado si tu procesador tiene 8 hilos o más.",
+                             vendor == GpuInfo.Nvidia ? "; prueba Reflex 'Activado' frente a 'Activado + Impulso'" : "");
+                F.Add(new Finding(Severity.Sugerencia, "Ajustes recomendados dentro de los juegos", Lang.Lines(
+                    Lang.F("En cualquier juego competitivo: activa {0}, desactiva VSync dentro del juego y usa pantalla completa. " +
+                           "Baja sombras, efectos y posprocesado antes que la resolución.", lowLag),
+                    fortnite, valorant,
+                    "Si tu monitor tiene G-SYNC o FreeSync: déjalo activado, con VSync activado en el panel del driver y los FPS limitados unos pocos por debajo de los Hz " +
+                    "(Reflex lo hace solo). Sin sincronía adaptativa: VSync desactivado en todos lados.")));
             }
 
             F.Sort((a, b) => a.Severity.CompareTo(b.Severity));
@@ -618,10 +621,10 @@ namespace TweakLedger.Tweaks
             string type;
             if (!media.TryGetValue(letter, out type)) return;
             if (type == "HDD")
-                F.Add(new Finding(Severity.Critico, game + " está instalado en un disco duro (HDD)",
+                F.Add(new Finding(Severity.Critico, Lang.F("{0} está instalado en un disco duro (HDD)", game),
                     "Muévelo a un SSD: carga mucho más rápido y da menos tirones al cargar texturas y sombreadores."));
             else
-                F.Add(new Finding(Severity.Correcto, game + " está en un " + type + " (" + letter + ":)", ""));
+                F.Add(new Finding(Severity.Correcto, type == "Desconocido" ? Lang.F("{0} está en la unidad {1}:", game, letter) : Lang.F("{0} está en un {1} ({2}:)", game, type, letter), ""));
         }
     }
 

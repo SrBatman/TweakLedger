@@ -159,7 +159,7 @@ namespace TweakLedger.Core
                 if (w.NativeErrorCode == 1051) return "Otros servicios en ejecución dependen de él.";
                 if (w.NativeErrorCode == 1052 || w.NativeErrorCode == 1061) return "El servicio no acepta órdenes en este momento.";
             }
-            return "Windows rechazó la orden: " + inner.Message.Trim();
+            return Lang.F("Windows rechazó la orden: {0}", inner.Message.Trim());
         }
     }
 

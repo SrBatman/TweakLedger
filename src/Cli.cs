@@ -36,18 +36,20 @@ namespace TweakLedger
             SystemReport r = Analyzer.Run();
             sb.Append(r.ToText());
             sb.AppendLine();
-            sb.AppendLine("==== Estado de las optimizaciones (" + (Elevation.IsAdmin() ? "admin" : "sin admin: algunas lecturas pueden salir 'Desconocido'") + ") ====");
+            sb.AppendLine(Lang.Say("==== Estado de las optimizaciones ({0}) ====", Elevation.IsAdmin() ? "admin" : "sin admin: algunas lecturas pueden salir 'Desconocido'"));
             CatalogEnv env = CatalogEnv.Detect();
             foreach (Tweak t in Catalog.Build(env))
             {
                 TweakState st = t.SafeCheck();
-                sb.AppendLine(string.Format("[{0,-11}] [{1,-8}] {2}{3}{4}",
-                    Tweak.StateText(st), t.Risk, t.Name, t.Recommended ? "  (recomendada)" : "",
-                    st == TweakState.NotAvailable ? "  -> " + t.UnavailableReason() : ""));
+                sb.AppendLine("[" + Fmt.Fill(Lang.T(Tweak.StateText(st)), 11) + "] [" + Fmt.Fill(Lang.T(t.Risk.ToString()), 8) + "] " + Lang.T(t.Name) +
+                    (t.Recommended ? "  " + Lang.T("(recomendada)") : "") + Why(t, st));
             }
             Emit(outFile, sb.ToString());
             return 0;
         }
+
+        /// <summary>Por qué un ajuste no está disponible, para poner detrás de su nombre. Vacío si lo está.</summary>
+        private static string Why(Tweak t, TweakState st) { return st == TweakState.NotAvailable ? "  -> " + Lang.T(t.UnavailableReason()) : ""; }
 
         // ------------------------------------------------------------------ self-test
 
@@ -91,6 +93,7 @@ namespace TweakLedger
             Run(T, "Protección frente a otras cuentas y programas (carpetas propias en %TEMP%)", () => TestSecurity(T));
             Run(T, "Edicion de INI", () => TestIni(T));
             Run(T, "Funciones auxiliares", () => TestHelpers(T));
+            Run(T, "Idiomas (composición de los textos y tablas; no cambia el idioma elegido)", () => TestLang(T));
             Run(T, "Driver AMD (cliente real contra un driver simulado)", () => TestAmd(T));
             Run(T, "Driver AMD de punta a punta (ajuste, proceso auxiliar, diario y reversión)", () => TestAmdEndToEnd(T));
             Run(T, "Medición de FPS", () => TestMeter(T));
@@ -563,18 +566,22 @@ namespace TweakLedger
         public static int Measure(int seconds, string outFile)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("TweakLedger " + AppInfo.Version + " - medición de " + seconds.ToString(CultureInfo.InvariantCulture) + " s");
+            sb.AppendLine(Lang.Say("TweakLedger {0} - medición de {1} s", AppInfo.Version, seconds));
             CaptureResult r = null;
             try { r = FrameMeter.Capture(seconds, null, null); }
-            catch (Exception ex) { sb.AppendLine("ERROR: " + ex.Message); }
+            catch (Exception ex) { sb.AppendLine("ERROR: " + Lang.T(ex.Message)); }
             if (r != null)
             {
-                if (r.Error != null) sb.AppendLine("ERROR: " + r.Error);
+                if (r.Error != null) sb.AppendLine("ERROR: " + Lang.T(r.Error));
                 if (r.Run != null)
-                    sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} FPS de media, mínimos del 1% {2:0.0}, del 0,1% {3:0.0}, fotograma más lento {4:0.0} ms, {5} fotogramas{6}",
-                        r.Run.Process, r.Run.Avg, r.Run.Low1, r.Run.Low01, r.Run.MaxMs, r.Run.Frames, r.Run.Foreground ? "" : " (no estaba en primer plano)"));
-                if (r.Seen.Count > 0) sb.AppendLine("Procesos que presentaron fotogramas:");
-                foreach (string line in r.Seen) sb.AppendLine("  " + line);
+                {
+                    Func<double, string> one = v => v.ToString("0.0", CultureInfo.InvariantCulture);
+                    sb.AppendLine(Lang.Say("{0}: {1} FPS de media, mínimos del 1% {2}, del 0,1% {3}, fotograma más lento {4} ms, {5} fotogramas",
+                        r.Run.Process, one(r.Run.Avg), one(r.Run.Low1), one(r.Run.Low01), one(r.Run.MaxMs), r.Run.Frames) +
+                        (r.Run.Foreground ? "" : " " + Lang.T("(no estaba en primer plano)")));
+                }
+                if (r.Seen.Count > 0) sb.AppendLine(Lang.T("Procesos que presentaron fotogramas:"));
+                foreach (string line in r.Seen) sb.AppendLine("  " + Lang.T(line));
             }
             Emit(outFile, sb.ToString());
             return (r != null && r.Error == null) ? 0 : 1;

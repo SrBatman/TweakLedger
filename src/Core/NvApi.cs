@@ -87,10 +87,13 @@ namespace TweakLedger.Core
             get { return File.Exists(Path.Combine(Environment.SystemDirectory, "nvapi64.dll")); }
         }
 
+        /// <summary>Lo que contestó una función del driver, para el registro y para la página del juego.</summary>
+        private static string Returned(string function, int status) { return Lang.F("{0} devolvió {1}", function, status); }
+
         private static T Fn<T>(uint id) where T : class
         {
             IntPtr p = QueryInterface(id);
-            if (p == IntPtr.Zero) throw new InvalidOperationException("Funcion NVAPI 0x" + id.ToString("X8") + " no disponible en este driver");
+            if (p == IntPtr.Zero) throw new InvalidOperationException(Lang.F("Función NVAPI 0x{0} no disponible en este driver", id.ToString("X8")));
             return (T)(object)Marshal.GetDelegateForFunctionPointer(p, typeof(T));
         }
 
@@ -102,7 +105,7 @@ namespace TweakLedger.Core
                 initDone = true;
                 try
                 {
-                    if (!DriverPresent) { initError = "No se encontro el driver NVIDIA (nvapi64.dll)"; return initError; }
+                    if (!DriverPresent) { initError = "No se encontró el driver NVIDIA (nvapi64.dll)"; return initError; }
                     DInitialize initialize = Fn<DInitialize>(ID_Initialize);
                     createSession = Fn<DCreateSession>(ID_CreateSession);
                     destroySession = Fn<DSession>(ID_DestroySession);
@@ -113,7 +116,7 @@ namespace TweakLedger.Core
                     setSetting = Fn<DSetSetting>(ID_SetSetting);
                     restoreDefault = Fn<DRestoreDefault>(ID_RestoreProfileDefaultSetting);
                     int st = initialize();
-                    if (st != NVAPI_OK) initError = "NvAPI_Initialize devolvio " + st;
+                    if (st != NVAPI_OK) initError = Returned("NvAPI_Initialize", st);
                 }
                 catch (Exception ex) { initError = ex.Message; }
                 return initError;
@@ -130,20 +133,20 @@ namespace TweakLedger.Core
             {
                 IntPtr s;
                 int st = createSession(out s);
-                if (st != NVAPI_OK) return "CreateSession devolvio " + st;
+                if (st != NVAPI_OK) return Returned("CreateSession", st);
                 try
                 {
                     st = loadSettings(s);
-                    if (st != NVAPI_OK) return "LoadSettings devolvio " + st;
+                    if (st != NVAPI_OK) return Returned("LoadSettings", st);
                     IntPtr p;
                     st = getGlobalProfile(s, out p);
-                    if (st != NVAPI_OK) return "GetCurrentGlobalProfile devolvio " + st;
+                    if (st != NVAPI_OK) return Returned("GetCurrentGlobalProfile", st);
                     string r = action(s, p);
                     if (r != null) return r;
                     if (save)
                     {
                         st = saveSettings(s);
-                        if (st != NVAPI_OK) return "SaveSettings devolvio " + st;
+                        if (st != NVAPI_OK) return Returned("SaveSettings", st);
                     }
                     return null;
                 }
@@ -175,7 +178,7 @@ namespace TweakLedger.Core
                 {
                     int st = getSetting(s, p, id, buf);
                     if (st == NVAPI_SETTING_NOT_FOUND) return null;
-                    if (st != NVAPI_OK) return "GetSetting devolvio " + st;
+                    if (st != NVAPI_OK) return Returned("GetSetting", st);
                     v = unchecked((uint)Marshal.ReadInt32(buf, OffCurrentValue));
                     int location = Marshal.ReadInt32(buf, OffLocation);
                     int predefined = Marshal.ReadInt32(buf, OffIsCurrentPredefined);
@@ -199,7 +202,7 @@ namespace TweakLedger.Core
                     Marshal.WriteInt32(buf, OffSettingType, 0); // NVDRS_DWORD_TYPE
                     Marshal.WriteInt32(buf, OffCurrentValue, unchecked((int)value));
                     int st = setSetting(s, p, buf);
-                    return st == NVAPI_OK ? null : "SetSetting devolvio " + st;
+                    return st == NVAPI_OK ? null : Returned("SetSetting", st);
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             });
@@ -210,7 +213,7 @@ namespace TweakLedger.Core
             return WithSession(true, delegate(IntPtr s, IntPtr p)
             {
                 int st = restoreDefault(s, p, id);
-                return (st == NVAPI_OK || st == NVAPI_SETTING_NOT_FOUND) ? null : "RestoreProfileDefaultSetting devolvio " + st;
+                return (st == NVAPI_OK || st == NVAPI_SETTING_NOT_FOUND) ? null : Returned("RestoreProfileDefaultSetting", st);
             });
         }
 
@@ -299,12 +302,12 @@ namespace TweakLedger.Core
             {
                 IntPtr s;
                 int st = createSession(out s);
-                if (st != NVAPI_OK) { info.Error = "CreateSession devolvio " + st; return info; }
+                if (st != NVAPI_OK) { info.Error = Returned("CreateSession", st); return info; }
                 IntPtr name = IntPtr.Zero, app = IntPtr.Zero, prof = IntPtr.Zero;
                 try
                 {
                     st = loadSettings(s);
-                    if (st != NVAPI_OK) { info.Error = "LoadSettings devolvio " + st; return info; }
+                    if (st != NVAPI_OK) { info.Error = Returned("LoadSettings", st); return info; }
 
                     name = Marshal.AllocHGlobal(UnicodeStringBytes);
                     Marshal.Copy(new byte[UnicodeStringBytes], 0, name, UnicodeStringBytes);
@@ -323,7 +326,7 @@ namespace TweakLedger.Core
                         if (st != NVAPI_INCOMPATIBLE_STRUCT_VERSION) break;
                     }
                     if (st == NVAPI_EXECUTABLE_NOT_FOUND || st == NVAPI_PROFILE_NOT_FOUND) return info;   // el driver no conoce ese programa
-                    if (st != NVAPI_OK) { info.Error = "FindApplicationByName devolvio " + st; return info; }
+                    if (st != NVAPI_OK) { info.Error = Returned("FindApplicationByName", st); return info; }
                     info.Found = true;
 
                     prof = Marshal.AllocHGlobal(ProfileSize);
@@ -340,7 +343,7 @@ namespace TweakLedger.Core
                     if (save)
                     {
                         st = saveSettings(s);
-                        if (st != NVAPI_OK) info.Error = "SaveSettings devolvio " + st;
+                        if (st != NVAPI_OK) info.Error = Returned("SaveSettings", st);
                     }
                     return info;
                 }
@@ -366,7 +369,7 @@ namespace TweakLedger.Core
                     {
                         int st = getSetting(s, p, id, buf);
                         if (st == NVAPI_SETTING_NOT_FOUND) continue;       // el perfil no define ese ajuste: manda el perfil global
-                        if (st != NVAPI_OK) return "GetSetting devolvio " + st;
+                        if (st != NVAPI_OK) return Returned("GetSetting", st);
                         info.Values[id] = unchecked((uint)Marshal.ReadInt32(buf, OffCurrentValue));
                         // settingLocation: 0 = este perfil; 1, 2 y 3 = perfil global, base o valores por defecto.
                         int location = Marshal.ReadInt32(buf, OffLocation);
@@ -390,7 +393,7 @@ namespace TweakLedger.Core
                     Marshal.WriteInt32(buf, OffSettingType, 0); // NVDRS_DWORD_TYPE
                     Marshal.WriteInt32(buf, OffCurrentValue, unchecked((int)value));
                     int st = setSetting(s, p, buf);
-                    return st == NVAPI_OK ? null : "SetSetting devolvio " + st;
+                    return st == NVAPI_OK ? null : Returned("SetSetting", st);
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             });
@@ -404,7 +407,7 @@ namespace TweakLedger.Core
             AppProfile info = WithApp(true, exe, delegate(IntPtr s, IntPtr p, AppProfile i)
             {
                 int st = restoreDefault(s, p, id);
-                return (st == NVAPI_OK || st == NVAPI_SETTING_NOT_FOUND) ? null : "RestoreProfileDefaultSetting devolvio " + st;
+                return (st == NVAPI_OK || st == NVAPI_SETTING_NOT_FOUND) ? null : Returned("RestoreProfileDefaultSetting", st);
             });
             return info.Error;   // sin perfil no hay nada que devolver
         }

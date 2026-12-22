@@ -132,7 +132,7 @@ namespace TweakLedger.UI
             if (App.Busy && App.BatchTotal > 0)
             {
                 h.Headline = "Aplicando ajustes…";
-                h.Line = App.BatchStep + " de " + App.BatchTotal + " · " + App.BatchTitle;
+                h.Line = Lang.F("{0} de {1} · {2}", App.BatchStep, App.BatchTotal, App.BatchTitle);
                 h.Button = "Aplicar recomendados";
                 h.Busy = true;
                 h.Disabled = true;
@@ -163,19 +163,15 @@ namespace TweakLedger.UI
                 h.Link = "Ver ajustes";
                 h.LinkId = "see";
                 h.Lead = drifted.Count > 0 ? "Se desactivaron:" : TopPrefix;
-                StringBuilder top = new StringBuilder(h.Lead + " ");
-                for (int i = 0; i < Math.Min(3, shown.Count); i++)
-                {
-                    if (i > 0) top.Append(" · ");
-                    top.Append(Meta.Title(shown[i]));
-                }
-                if (shown.Count > 3) top.Append(" · y " + (shown.Count - 3) + " más");
-                h.Top = top.ToString();
+                List<string> top = new List<string>();
+                for (int i = 0; i < Math.Min(3, shown.Count); i++) top.Add(Meta.Title(shown[i]));
+                if (shown.Count > 3) top.Add(Lang.F("y {0} más", shown.Count - 3));
+                h.Top = Lang.F("{0} {1}", h.Lead, Lang.Join(" · ", top));
                 h.Disabled = App.Busy || !App.CanChange;
                 return h;
             }
             h.Headline = "Todo listo para jugar";
-            h.Line = active + " de " + available + " ajustes recomendados activos.";
+            h.Line = Lang.F("{0} de {1} ajustes recomendados activos.", active, available);
             h.Button = "Activar Game Boost";
             h.ButtonId = "boost-on";
             if (active < available)
@@ -255,7 +251,7 @@ namespace TweakLedger.UI
                     sf.LineAlignment = StringAlignment.Center;
                     g.DrawString(active.ToString(), Tk.FHero, b, new RectangleF(rx, ry + Tk.S(19), ring, Tk.S(44)), sf);
                 }
-                Gfx.Center(g, "de " + available, Tk.FCap, Tk.T3, rx, ry + Tk.S(58), ring, Tk.S(16));
+                Gfx.Center(g, Lang.F("de {0}", available), Tk.FCap, Tk.T3, rx, ry + Tk.S(58), ring, Tk.S(16));
             }
             Gfx.WrapCenter(g, "ajustes recomendados activos", Tk.FCap, Tk.T3, r.X + Tk.S(24), r.Y + Tk.S(128), Tk.S(120), Tk.S(32));
 
@@ -363,12 +359,12 @@ namespace TweakLedger.UI
                 }
                 if (tips.Count > 0)
                 {
-                    rows.Add(Row.Disclose("tips", "Consejos (" + tips.Count + ")", open.Contains("tips")));
+                    rows.Add(Row.Disclose("tips", Lang.F("Consejos ({0})", tips.Count), open.Contains("tips")));
                     if (open.Contains("tips")) rows.AddRange(tips);
                 }
                 if (passed.Count > 0)
                 {
-                    rows.Add(Row.Disclose("passed", "Comprobaciones correctas (" + passed.Count + ")", open.Contains("passed")));
+                    rows.Add(Row.Disclose("passed", Lang.F("Comprobaciones correctas ({0})", passed.Count), open.Contains("passed")));
                     if (open.Contains("passed")) rows.AddRange(passed);
                 }
                 rows.Add(Row.Disclose("pc", "Tu equipo", open.Contains("pc")));
@@ -399,7 +395,7 @@ namespace TweakLedger.UI
                     long v;
                     if (Meta.CleanDefault(t) && App.CleanSizes.TryGetValue(t.Id, out v) && v > 0) total += v;
                 }
-                if (total >= 1L << 30) l.Add(Step("limpieza", "Libera espacio en disco", Copy.Size(total) + " recuperables"));
+                if (total >= 1L << 30) l.Add(Step("limpieza", "Libera espacio en disco", Lang.F("{0} recuperables", Copy.Size(total))));
             }
             if (App.AppList != null)
             {
@@ -445,12 +441,12 @@ namespace TweakLedger.UI
             {
                 Advice a = r.Data as Advice;
                 if (a == null) return;
-                StringBuilder sb = new StringBuilder(a.Title);
-                sb.AppendLine();
-                for (int i = 0; i < a.Steps.Count; i++) sb.AppendLine((i + 1) + ". " + a.Steps[i]);
-                if (a.Note != null) sb.AppendLine(a.Note);
-                if (a.Caveat != null) sb.AppendLine(a.Caveat);
-                if (a.Verify != null) sb.AppendLine(a.Verify);
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine(Lang.T(a.Title));
+                for (int i = 0; i < a.Steps.Count; i++) sb.AppendLine((i + 1) + ". " + Lang.T(a.Steps[i]));
+                if (a.Note != null) sb.AppendLine(Lang.T(a.Note));
+                if (a.Caveat != null) sb.AppendLine(Lang.T(a.Caveat));
+                if (a.Verify != null) sb.AppendLine(Lang.T(a.Verify));
                 MainForm.CopyText(sb.ToString());
                 App.ToastMsg("Pasos copiados");
             }
@@ -481,7 +477,7 @@ namespace TweakLedger.UI
             else
             {
                 r.Links = null;
-                foreach (string para in (a.Full ?? "").Replace("\r", "").Split('\n'))
+                foreach (string para in Lang.Split(a.Full ?? ""))
                     if (para.Trim().Length > 0) d.Add(Detail.Para(para.Trim()));
                 // El primer párrafo suele ser la frase que ya se lee como segunda línea de la fila. Si debajo hay algo más
                 // (otros párrafos o el enlace a Equipo), la lista lo omite mientras esa línea quepa entera; si es lo único
@@ -503,33 +499,19 @@ namespace TweakLedger.UI
             List<string[]> l = new List<string[]>();
             SystemReport rp = App.Report;
             if (rp == null) return l;
-            Add(l, "Procesador", Clean(rp.Cpu).Replace(" (", " · ").Replace(" / ", ", ").TrimEnd(')'));
-            Add(l, "Tarjeta gráfica", string.IsNullOrEmpty(rp.GpuDriver) ? rp.Gpu : rp.Gpu + " · driver " + rp.GpuDriver);
-            Add(l, "Memoria", (rp.Ram ?? "").Replace(" @ ", " a "));
-            StringBuilder mon = new StringBuilder();
+            if (rp.Hw != null) Add(l, "Procesador", Lang.F("{0} · {1} núcleos, {2} hilos", Clean(rp.Hw.CpuName), rp.Hw.Cores, rp.Hw.Threads));
+            Add(l, "Tarjeta gráfica", string.IsNullOrEmpty(rp.GpuDriver) ? rp.Gpu : Lang.F("{0} · driver {1}", rp.Gpu, rp.GpuDriver));
+            Add(l, "Memoria", rp.Ram);
+            List<string> monitors = new List<string>();
             if (rp.DisplayList != null)
             {
                 List<DisplayInfo> ds = new List<DisplayInfo>(rp.DisplayList);
                 ds.Sort((a, b) => b.Primary.CompareTo(a.Primary));
-                foreach (DisplayInfo d in ds)
-                {
-                    if (mon.Length > 0) mon.Append(" · ");
-                    mon.Append(d.Width + " × " + d.Height + " a " + d.Hz + " Hz");
-                }
+                foreach (DisplayInfo d in ds) monitors.Add(Lang.F("{0} × {1} a {2} Hz", d.Width, d.Height, d.Hz));
             }
-            Add(l, "Monitores", mon.ToString());
+            Add(l, "Monitores", Lang.Join(" · ", monitors));
             if (rp.Nic != null) Add(l, "Red", Clean(rp.Nic.Description) + " · " + (rp.Nic.SpeedBps / 1000000) + " Mbps");
-            StringBuilder disks = new StringBuilder();
-            foreach (string part in (rp.Disks ?? "").Split('|'))
-            {
-                string p = part.Trim();
-                int par = p.IndexOf(" (", StringComparison.Ordinal);
-                if (par > 0) p = p.Substring(0, par);
-                if (p.Length == 0) continue;
-                if (disks.Length > 0) disks.Append(" · ");
-                disks.Append(p);
-            }
-            Add(l, "Discos", disks.ToString());
+            Add(l, "Discos", Lang.Join(" · ", rp.Drives));
             Add(l, "Windows", Clean(rp.Os));
             Add(l, "Plan de energía", rp.PowerPlan);
             Add(l, "Fortnite", rp.FortniteDir);
@@ -577,23 +559,23 @@ namespace TweakLedger.UI
             if (Ui.Static || App.Report == null) return;
             using (SaveFileDialog d = new SaveFileDialog())
             {
-                d.Title = "Guardar informe";
-                d.Filter = "Texto (*.txt)|*.txt";
-                d.FileName = "TweakLedger-informe-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".txt";
+                d.Title = Lang.T("Guardar informe");
+                d.Filter = Lang.T("Texto") + " (*.txt)|*.txt";
+                d.FileName = Lang.Say("TweakLedger-informe-{0}.txt", DateTime.Now.ToString("yyyyMMdd-HHmm"));
                 d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (d.ShowDialog(App) != DialogResult.OK) return;
                 try
                 {
                     StringBuilder sb = new StringBuilder(App.Report.ToText());
                     sb.AppendLine();
-                    sb.AppendLine("==== Estado de los ajustes ====");
+                    sb.AppendLine(Lang.T("==== Estado de los ajustes ===="));
                     foreach (Tweak t in App.Tweaks)
                     {
                         if (!MainForm.InOptimizar(t)) continue;
                         TweakState s = App.StateOf(t.Id);
                         string state = s == TweakState.Applied ? (App.Backed.Contains(t.Id) ? "Activo" : "Ya estaba así")
                                      : (s == TweakState.Partial ? "Parcial" : (s == TweakState.NotAvailable ? "No disponible" : (s == TweakState.Unknown ? "Sin verificar" : "Inactivo")));
-                        sb.AppendLine("[" + state + "] " + Meta.Title(t) + " (" + Meta.Topic(t) + ", " + Copy.Risk(t.Risk).ToLowerInvariant() + ")");
+                        sb.AppendLine(Lang.Say("[{0}] {1} ({2}, {3})", state, Meta.Title(t), Meta.Topic(t), Lang.Low(Copy.Risk(t.Risk))));
                     }
                     // Con los permisos normales del usuario: donde elija guardarlo puede haber un enlace que lleve a otro sitio.
                     UTF8Encoding utf8 = new UTF8Encoding(true);

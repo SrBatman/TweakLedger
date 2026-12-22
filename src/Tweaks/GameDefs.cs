@@ -26,7 +26,7 @@ namespace TweakLedger.Tweaks
         /// </summary>
         private static string OnlyDx12(string game, string since)
         {
-            return game + " solo usa DirectX 12" + since + ", y con DirectX 12 esta casilla no cambia nada";
+            return Lang.F("{0} solo usa DirectX 12{1}, y con DirectX 12 esta casilla no cambia nada", game, since);
         }
 
         private const string OffOnM = "0=Desactivado;1=Activado";

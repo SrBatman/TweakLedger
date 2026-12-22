@@ -47,6 +47,21 @@ namespace TweakLedger.Core
 
         private static string OneLine(string s) { return (s ?? "").Replace('\r', ' ').Replace('\n', ' '); }
 
+        /// <summary>Un motivo con su código. La frase va aparte, que es lo que se traduce.</summary>
+        public static string Coded(string what, object code)
+        {
+            return Lang.F("{0} (error {1})", what, Convert.ToString(code, CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>El motivo que escribió el proceso auxiliar llega ya compuesto: se vuelve a separar en frase y código.</summary>
+        private static string Decoded(string error)
+        {
+            const string mark = " (error ";
+            int p = error.LastIndexOf(mark, StringComparison.Ordinal);
+            if (p <= 0 || error[error.Length - 1] != ')') return error;
+            return Coded(error.Substring(0, p), error.Substring(p + mark.Length, error.Length - p - mark.Length - 1));
+        }
+
         public string Serialize()
         {
             StringBuilder sb = new StringBuilder();
@@ -70,7 +85,7 @@ namespace TweakLedger.Core
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 string k = line.Substring(0, eq), v = line.Substring(eq + 1);
-                if (k == "error") s.Error = v;
+                if (k == "error") s.Error = Decoded(v);
                 else if (k == "adlx") s.AdlxVersion = v;
                 else if (k == "gpu") s.GpuName = v;
                 else if (k == "gputype") int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out s.GpuType);
@@ -241,7 +256,7 @@ namespace TweakLedger.Core
             try
             {
                 int rc = Slot<Adlx.DGetObj>(system, Adlx.SystemGetGpus)(system, out list);
-                if (rc != Adlx.Ok || list == IntPtr.Zero) { st.Error = "el driver no devolvió la lista de gráficas (código " + rc.ToString(CultureInfo.InvariantCulture) + ")"; return IntPtr.Zero; }
+                if (rc != Adlx.Ok || list == IntPtr.Zero) { st.Error = AmdState.Coded("el driver no devolvió la lista de gráficas", rc); return IntPtr.Zero; }
                 uint n = Slot<Adlx.DListSize>(list, Adlx.ListSize)(list);
                 if (n > 16) { st.Error = "el driver devolvió una lista de gráficas imposible"; return IntPtr.Zero; }
                 int chosenType = 0;
@@ -373,7 +388,7 @@ namespace TweakLedger.Core
                 int rc = Slot<Adlx.DGetObj>(system, Adlx.SystemGet3DSettings)(system, out services);
                 if (rc != Adlx.Ok || services == IntPtr.Zero)
                 {
-                    st.Error = "el driver no ofrece los ajustes 3D (código " + rc.ToString(CultureInfo.InvariantCulture) + ")";
+                    st.Error = AmdState.Coded("el driver no ofrece los ajustes 3D", rc);
                     return st;
                 }
                 if (changes != null)
@@ -461,7 +476,7 @@ namespace TweakLedger.Core
             if (!Present) { st.Error = "el driver no incluye la librería ADLX"; return st; }
             SetErrorMode(0x0001 | 0x0002);      // sin cuadros de error del sistema si la librería falla
             IntPtr lib = LoadLibraryEx(DllPath, IntPtr.Zero, 0);
-            if (lib == IntPtr.Zero) { st.Error = "no se pudo cargar la librería ADLX (error " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")"; return st; }
+            if (lib == IntPtr.Zero) { st.Error = AmdState.Coded("no se pudo cargar la librería ADLX", Marshal.GetLastWin32Error()); return st; }
             IntPtr pInit = GetProcAddress(lib, "ADLXInitialize");
             IntPtr pTerminate = GetProcAddress(lib, "ADLXTerminate");
             IntPtr pVersion = GetProcAddress(lib, "ADLXQueryFullVersion");
@@ -482,7 +497,7 @@ namespace TweakLedger.Core
             if (rc == Adlx.BadVersion) rc = initialize(Adlx.Version10, out system);
             if (!Adlx.Succeeded(rc) || system == IntPtr.Zero)
             {
-                st.Error = "ADLX no se pudo iniciar (código " + rc.ToString(CultureInfo.InvariantCulture) + ")";
+                st.Error = AmdState.Coded("ADLX no se pudo iniciar", rc);
                 st.AdlxVersion = version;
                 return st;
             }
@@ -531,7 +546,7 @@ namespace TweakLedger.Core
             catch (Exception ex)
             {
                 st = new AmdState();
-                st.Error = "la librería del driver AMD falló (" + ex.GetType().Name + ")";
+                st.Error = AmdState.Coded("la librería del driver AMD falló", ex.GetType().Name);
             }
             try
             {

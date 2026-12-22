@@ -161,15 +161,6 @@ namespace TweakLedger.Tweaks
             catch (Exception ex) { Logger.Warn("No se pudo leer {0}: {1}", file, ex.Message); return null; }
         }
 
-        private static string Lower(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return s;
-            int end = s.IndexOf(' ');
-            if (end < 0) end = s.Length;
-            for (int i = 1; i < end; i++) if (char.IsUpper(s[i])) return s;   // siglas y marcas: NVIDIA, VSync, FidelityFX
-            return char.ToLowerInvariant(s[0]) + s.Substring(1);
-        }
-
         /// <summary>
         /// Ajuste que edita el archivo de ajustes de un juego. Público para que la autoprueba lo ejercite con un juego inventado
         /// en una carpeta temporal.
@@ -182,17 +173,18 @@ namespace TweakLedger.Tweaks
             t.Id = id;
             t.Category = Catalog.CatJuegos;
             t.Game = d.Key;
-            t.Name = d.Name + ": ajustes competitivos";
+            t.Name = Lang.F("{0}: ajustes competitivos", d.Name);
             t.Short = "Ajustes competitivos del juego";
             List<string> what = new List<string>();
-            foreach (GameSetting s in d.Settings) what.Add(Lower(s.Label) + " (" + Lower(s.NameOf(s.Want)) + ")");
+            foreach (GameSetting s in d.Settings) what.Add(Lang.F("{0} ({1})", Lang.Low(s.Label), Lang.Low(s.NameOf(s.Want))));
             t.Summary = "Pone en el archivo de ajustes del juego las opciones que más pesan en FPS y latencia. Cierra el juego antes.";
-            t.Description = "Cambia en el archivo de ajustes de " + d.Name + " estas opciones: " + string.Join(", ", what.ToArray()) + ". " +
+            t.Description = Lang.Text(
+                Lang.F("Cambia en el archivo de ajustes de {0} estas opciones: {1}.", d.Name, Lang.Join(", ", what)),
                 "Son opciones que el propio menú del juego ofrece; TweakLedger solo toca las que ya están en el archivo, no añade ninguna y deja el resto igual. " +
                 "Antes guarda una copia completa del archivo y el valor anterior de cada opción, así que al revertir cada una vuelve a como estaba. " +
-                "Cierra el juego antes de aplicar o revertir: al salir, el juego vuelve a escribir su archivo." +
-                (d.ConfigNote.Length > 0 ? " " + d.ConfigNote : "") +
-                (d.Untested ? " Este perfil todavía no se ha probado en una instalación real de " + d.Name + ": mira en el juego que todo quedó como esperas." : "");
+                "Cierra el juego antes de aplicar o revertir: al salir, el juego vuelve a escribir su archivo.",
+                d.ConfigNote,
+                d.Untested ? Lang.F("Este perfil todavía no se ha probado en una instalación real de {0}: mira en el juego que todo quedó como esperas.", d.Name) : null);
             t.Risk = Risk.Moderado;
             t.Impact = "Medio";
             t.NeedsClosed = d.Exes;
@@ -205,13 +197,13 @@ namespace TweakLedger.Tweaks
             };
             t.Unavailable = () =>
             {
-                if (!g.Installed) return d.Name + " no está instalado";
+                if (!g.Installed) return Lang.F("{0} no está instalado", d.Name);
                 string f = file();
-                if (f == null) return "no se encontró el archivo de ajustes de " + d.Name + " (abre el juego una vez y ciérralo)";
+                if (f == null) return Lang.F("no se encontró el archivo de ajustes de {0} (abre el juego una vez y ciérralo)", d.Name);
                 ConfigDoc doc = TryLoad(f, d.Format);
-                if (doc == null) return "no se pudo leer el archivo de ajustes de " + d.Name;
+                if (doc == null) return Lang.F("no se pudo leer el archivo de ajustes de {0}", d.Name);
                 foreach (GameSetting s in d.Settings) if (s.Applies(doc, nvidia)) return null;
-                return "el archivo de ajustes de " + d.Name + " no tiene ninguna de las opciones que TweakLedger conoce (el juego pudo cambiar su formato)";
+                return Lang.F("el archivo de ajustes de {0} no tiene ninguna de las opciones que TweakLedger conoce (el juego pudo cambiar su formato)", d.Name);
             };
             t.Check = () =>
             {
@@ -247,9 +239,9 @@ namespace TweakLedger.Tweaks
             {
                 // Lo que impide empezar no es un error inesperado: se dice el motivo y no se toca ni se anota nada.
                 string open = t.RunningBlocker();
-                if (open != null) { ctx.Warn("{0}", d.Name + " está abierto: ciérralo y vuelve a aplicar."); return; }
+                if (open != null) { ctx.Warn("{0} está abierto: ciérralo y vuelve a aplicar.", d.Name); return; }
                 string f = file();
-                if (f == null) { ctx.Warn("{0}", "no se encontró el archivo de ajustes de " + d.Name + "."); return; }
+                if (f == null) { ctx.Warn("no se encontró el archivo de ajustes de {0}.", d.Name); return; }
                 string locked = ConfigDoc.WhyNotWritable(f);
                 if (locked != null) { ctx.Warn("{0}", locked); return; }
                 ConfigDoc doc = ConfigDoc.Load(f, d.Format);
@@ -414,7 +406,7 @@ namespace TweakLedger.Tweaks
             {
                 return value == 0 ? "Sin límite" : value.ToString(CultureInfo.InvariantCulture) + " FPS";
             }
-            return "valor " + value.ToString(CultureInfo.InvariantCulture);
+            return Lang.F("valor {0}", value.ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>Cómo tiene el driver de NVIDIA configurado un juego: lo que se enseña en su página.</summary>
@@ -504,26 +496,27 @@ namespace TweakLedger.Tweaks
             t.Id = id;
             t.Category = Catalog.CatJuegos;
             t.Game = d.Key;
-            t.Name = d.Name + ": perfil de NVIDIA";
+            t.Name = Lang.F("{0}: perfil de NVIDIA", d.Name);
             t.Short = "Perfil de NVIDIA para este juego";
             t.Summary = "La gráfica rinde al máximo solo mientras este juego está abierto. El resto de programas no cambia.";
-            t.Description = "Escribe tres valores en el perfil que el driver de NVIDIA ya trae para " + d.Name + " (el de «Configuración de programa» del Panel de control de NVIDIA). " +
+            t.Description = Lang.Text(
+                Lang.F("Escribe tres valores en el perfil que el driver de NVIDIA ya trae para {0} (el de «Configuración de programa» del Panel de control de NVIDIA).", d.Name),
                 "Solo actúan mientras el juego está abierto: modo de energía en máximo rendimiento, para que la gráfica no baje de frecuencia en las escenas ligeras; " +
                 "filtrado de texturas en alto rendimiento, que da algo más de FPS a cambio de un leve brillo en las texturas lejanas; y la frecuencia de actualización más alta del monitor. " +
                 "Tu configuración global y los demás programas quedan como están. No crea ni borra perfiles, y al revertir vuelve el valor que había en cada uno. " +
-                "Si el juego está abierto, lo nota la próxima vez que lo abras." +
-                (hw != null && hw.IsLaptop ? " En un portátil, mientras juegas gasta más batería y calienta algo más." : "");
+                "Si el juego está abierto, lo nota la próxima vez que lo abras.",
+                hw != null && hw.IsLaptop ? "En un portátil, mientras juegas gasta más batería y calienta algo más." : null);
             t.Risk = Risk.Seguro;
             t.Impact = "Bajo";
             int n = NvWanted.Length / 2;
             t.Unavailable = () =>
             {
-                if (!g.Installed) return d.Name + " no está instalado";
+                if (!g.Installed) return Lang.F("{0} no está instalado", d.Name);
                 string why = GpuSettings.NvWhyNot(hw, 0.0, NvWanted);
                 if (why != null) return why;
                 NvHit h = FindProfile(d, false);
                 if (h.Error != null || h.Profile != null) return null;   // si no se pudo preguntar, el estado saldrá como "sin verificar"
-                return "tu driver de NVIDIA no trae un perfil para " + d.Name + " (actualiza el driver)";
+                return Lang.F("tu driver de NVIDIA no trae un perfil para {0} (actualiza el driver)", d.Name);
             };
             t.Check = () =>
             {
@@ -555,7 +548,7 @@ namespace TweakLedger.Tweaks
             {
                 NvHit h = FindProfile(d, true);
                 if (h.Error != null) throw new InvalidOperationException("NVAPI: " + h.Error);
-                if (h.Profile == null) { ctx.Warn("{0}", "el driver de NVIDIA no tiene un perfil para " + d.Name + "."); return; }
+                if (h.Profile == null) { ctx.Warn("el driver de NVIDIA no tiene un perfil para {0}.", d.Name); return; }
                 try
                 {
                     for (int i = 0; i < n; i++)

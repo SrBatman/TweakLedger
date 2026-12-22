@@ -265,8 +265,8 @@ namespace TweakLedger.Core
                 }
                 catch (IOException ex) { why = ex.Message; }
                 catch (UnauthorizedAccessException ex) { why = ex.Message; }
-            throw new IOException("No se pudo preparar la carpeta temporal de los programas que abre TweakLedger (" + why + "). No se abren con la de " +
-                                  "Windows ni con la de la cuenta: ahí otros podrían cambiarles los archivos.");
+            throw new IOException(Lang.F("No se pudo preparar la carpeta temporal de los programas que abre TweakLedger ({0}). No se abren con la de " +
+                                         "Windows ni con la de la cuenta: ahí otros podrían cambiarles los archivos.", why));
         }
 
         /// <summary>
@@ -522,13 +522,42 @@ namespace TweakLedger.Core
         public static string Bytes(long b)
         {
             if (b < 0) b = 0;
-            if (b >= 1L << 30) return (b / (double)(1L << 30)).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
-            if (b >= 1L << 20) return (b / (double)(1L << 20)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
-            if (b >= 1L << 10) return (b / 1024.0).ToString("0", CultureInfo.InvariantCulture) + " KB";
-            return b.ToString(CultureInfo.InvariantCulture) + " B";
+            if (b >= 1L << 30) return Lang.F("{0} GB", (b / (double)(1L << 30)).ToString("0.00", CultureInfo.InvariantCulture));
+            if (b >= 1L << 20) return Lang.F("{0} MB", (b / (double)(1L << 20)).ToString("0.0", CultureInfo.InvariantCulture));
+            if (b >= 1L << 10) return Lang.F("{0} KB", (b / 1024.0).ToString("0", CultureInfo.InvariantCulture));
+            return Lang.F("{0} B", b.ToString(CultureInfo.InvariantCulture));
         }
 
         public static string Now() { return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture); }
+
+        // ------------------------------------------------------------------ informes en letra de ancho fijo
+
+        /// <summary>Una línea de un informe, "Etiqueta:   valor", en el idioma puesto y con los valores en columna.</summary>
+        public static string Row(string label, string value, int columns = 11) { return Pad(Lang.T(label), columns) + Lang.T(value); }
+
+        /// <summary>Un texto hasta la columna que se pide. Si no cabe, con un espacio detrás.</summary>
+        public static string Pad(string text, int columns) { return Fill(text + " ", columns); }
+
+        /// <summary>Un texto completado con espacios hasta ese número de columnas.</summary>
+        public static string Fill(string text, int columns) { return text + new string(' ', Math.Max(0, columns - Cells(text))); }
+
+        /// <summary>Cuántas letras de ancho fijo ocupa un texto: las chinas, las japonesas y sus signos ocupan dos.</summary>
+        public static int Cells(string text)
+        {
+            int n = 0;
+            foreach (char c in text) n += Wide(c) ? 2 : 1;
+            return n;
+        }
+
+        /// <summary>Cuántas letras del principio de un texto caben en esas columnas.</summary>
+        public static int Fit(string text, int columns)
+        {
+            int i = 0, used = 0;
+            while (i < text.Length && (used += Wide(text[i]) ? 2 : 1) <= columns) i++;
+            return i;
+        }
+
+        private static bool Wide(char c) { return (c >= '\u2E80' && c <= '\u9FFF') || (c >= '\uAC00' && c <= '\uD7A3') || (c >= '\uF900' && c <= '\uFAFF') || (c >= '\uFF00' && c <= '\uFF60'); }
     }
 
     /// <summary>Estado original de un proceso que Game Boost limitó (para devolverlo a como estaba).</summary>

@@ -58,8 +58,8 @@ namespace TweakLedger.Tweaks
                 ShellResult r = Shell.Run(exe, args, 30000);
                 if (File.Exists(file)) return AmdState.Parse(File.ReadAllText(file, Encoding.UTF8));
                 if (r.ExitCode == -1) return Fail("el driver no respondió a tiempo");
-                if (r.ExitCode == -2) return Fail("no se pudo iniciar el proceso auxiliar: " + (r.Error ?? "").Trim());
-                return Fail("el proceso auxiliar terminó sin resultado (código " + r.ExitCode + ")");
+                if (r.ExitCode == -2) return Fail(Lang.F("no se pudo iniciar el proceso auxiliar: {0}", (r.Error ?? "").Trim()));
+                return Fail(Lang.F("el proceso auxiliar terminó sin resultado (código {0})", r.ExitCode));
             }
             catch (Exception ex) { return Fail(ex.Message); }
             finally { try { File.Delete(file); } catch { } }
@@ -85,7 +85,7 @@ namespace TweakLedger.Tweaks
             StringBuilder extra = new StringBuilder();
             foreach (KeyValuePair<string, bool> c in changes)
             {
-                if (Adlx.Find(c.Key) == null) return Fail("función desconocida: " + c.Key);
+                if (Adlx.Find(c.Key) == null) return Fail(Lang.F("función desconocida: {0}", c.Key));
                 if (extra.Length > 0) extra.Append(' ');
                 extra.Append(c.Key).Append('=').Append(c.Value ? '1' : '0');
             }
@@ -104,7 +104,7 @@ namespace TweakLedger.Tweaks
             if (scope == null) return "la gráfica AMD de este equipo es la integrada y los juegos usan la dedicada";
             if (!AdlxLoader.Present) return "tu driver AMD no trae la librería ADLX (llegó con Adrenalin 23.2.1): actualiza el driver";
             AmdState s = ReadScope(scope);
-            if (s.Error != null) return "no se pudo consultar el driver AMD (" + s.Error + ")";
+            if (s.Error != null) return Lang.F("no se pudo consultar el driver AMD ({0})", s.Error);
             foreach (string k in keys)
             {
                 AmdFeature f = s.Get(k);

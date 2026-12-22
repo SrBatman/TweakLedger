@@ -16,7 +16,6 @@ namespace TweakLedger.UI
         private static readonly string[] Durations = { "30 s", "60 s", "120 s" };
         private static readonly int[] DurationSeconds = { 30, 60, 120 };
         private static readonly bool[] NoAction = { false, false, false };
-        private static readonly CultureInfo Es = new CultureInfo("es-ES");
         private const int Countdown = 10;
 
         private int duration = 1;
@@ -89,24 +88,25 @@ namespace TweakLedger.UI
             return p;
         }
 
-        private static string Fps(double v) { return v.ToString(v >= 100 ? "0" : "0.0", Es); }
+        private static string Fps(double v) { return v.ToString(v >= 100 ? "0" : "0.0", CultureInfo.CurrentCulture); }
 
         private static string Signed(double percent)
         {
             double r = Math.Round(percent);
             if (r == 0) return "igual";
-            return (r > 0 ? "+" : "-") + Math.Abs(r).ToString("0", Es) + " %";
+            return Lang.F("{0} %", (r > 0 ? "+" : "-") + Math.Abs(r).ToString("0", CultureInfo.CurrentCulture));
         }
 
+        /// <summary>Unos FPS y, si hay con qué compararlos, cuánto cambian.</summary>
         private static string Versus(double now, double before)
         {
-            return before > 0 ? "  (" + Signed(FrameMeter.Percent(now, before)) + ")" : "";
+            return before > 0 ? Lang.F("{0}  ({1})", Fps(now), Signed(FrameMeter.Percent(now, before))) : Fps(now);
         }
 
         private static string WhenText(string when)
         {
             DateTime d;
-            if (DateTime.TryParseExact(when, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) return d.ToString("d MMM, HH:mm", Es);
+            if (DateTime.TryParseExact(when, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) return Lang.Date(d, "d MMM, HH:mm");
             return when ?? "";
         }
 
@@ -115,7 +115,7 @@ namespace TweakLedger.UI
             List<Row> rows = new List<Row>();
             rows.Add(Row.Section("Nueva medición", null));
             Row run = Row.Item("run", "Medir el juego",
-                "Pulsa Medir y cambia al juego. Suena un aviso al empezar, a los " + Countdown + " segundos, y otro al terminar.");
+                Lang.F("Pulsa Medir y cambia al juego. Suena un aviso al empezar, a los {0} segundos, y otro al terminar.", Countdown));
             run.Expandable = true;
             run.Trail = Trail.Button;
             run.Button = "Medir";
@@ -143,8 +143,8 @@ namespace TweakLedger.UI
 
         private Row RunRow(FrameRun run, List<FrameRun> all, int index)
         {
-            Row r = Row.Item("m-" + index.ToString(CultureInfo.InvariantCulture), Game(run.Process) + " · " + WhenText(run.When),
-                Fps(run.Avg) + " FPS de media · mínimos del 1%: " + Fps(run.Low1) + " · del 0,1%: " + Fps(run.Low01));
+            Row r = Row.Item("m-" + index.ToString(CultureInfo.InvariantCulture), Lang.F("{0} · {1}", Game(run.Process), WhenText(run.When)),
+                Lang.F("{0} FPS de media · mínimos del 1%: {1} · del 0,1%: {2}", Fps(run.Avg), Fps(run.Low1), Fps(run.Low01)));
             r.Data = run;
             r.Expandable = true;
             FrameRun reference = FrameMeter.ReferenceFor(run, all);
@@ -152,7 +152,7 @@ namespace TweakLedger.UI
             else if (reference != null)
             {
                 double d = FrameMeter.Percent(run.Avg, reference.Avg);
-                r.Note = Signed(d) + (Math.Round(d) == 0 ? " que la referencia" : " de media");
+                r.Note = Math.Round(d) == 0 ? "igual que la referencia" : Lang.F("{0} de media", Signed(d));
                 r.NoteTone = d >= 3 ? Tone.Success : (d <= -3 ? Tone.Warning : Tone.Neutral);
             }
             return r;
@@ -176,17 +176,18 @@ namespace TweakLedger.UI
             else if (run != null)
             {
                 FrameRun reference = FrameMeter.ReferenceFor(run, Runs());
-                d.Add(Detail.KeyValue("Proceso", run.Process + (run.Foreground ? "" : " (no estaba en primer plano)")));
-                d.Add(Detail.KeyValue("Duración", run.Seconds.ToString(CultureInfo.InvariantCulture) + " s · " + run.Frames.ToString("N0", Es) + " fotogramas"));
-                d.Add(Detail.KeyValue("Media", Fps(run.Avg) + Versus(run.Avg, reference != null ? reference.Avg : 0)));
-                d.Add(Detail.KeyValue("Mín. 1 %", Fps(run.Low1) + Versus(run.Low1, reference != null ? reference.Low1 : 0)));
-                d.Add(Detail.KeyValue("Mín. 0,1 %", Fps(run.Low01) + Versus(run.Low01, reference != null ? reference.Low01 : 0)));
-                d.Add(Detail.KeyValue("Más lento", run.MaxMs.ToString("0.0", Es) + " ms"));
+                d.Add(Detail.KeyValue("Proceso", run.Foreground ? run.Process : Lang.F("{0} (no estaba en primer plano)", run.Process)));
+                d.Add(Detail.KeyValue("Duración", Lang.F("{0} s · {1} fotogramas", run.Seconds, run.Frames.ToString("N0", CultureInfo.CurrentCulture))));
+                d.Add(Detail.KeyValue("Media", Versus(run.Avg, reference != null ? reference.Avg : 0)));
+                d.Add(Detail.KeyValue("Mín. 1 %", Versus(run.Low1, reference != null ? reference.Low1 : 0)));
+                d.Add(Detail.KeyValue("Mín. 0,1 %", Versus(run.Low01, reference != null ? reference.Low01 : 0)));
+                d.Add(Detail.KeyValue("Más lento", run.MaxMs.ToString("0.0", CultureInfo.CurrentCulture) + " ms"));
                 if (run.Pauses > 0)
                     d.Add(Detail.KeyValue("Pausas", Copy.N(run.Pauses, "{0} hueco de más de 2 s que no se contó", "{0} huecos de más de 2 s que no se contaron")));
                 d.Add(Detail.KeyValue("Ajustes", Copy.N(run.ActiveTweaks, "{0} activo al medir", "{0} activos al medir")));
                 if (reference != null)
-                    d.Add(Detail.Para("Comparada con la medición del " + WhenText(reference.When) + (reference.Reference ? ", tu referencia." : ", la más antigua de este juego.")));
+                    d.Add(Detail.Para(Lang.F(reference.Reference ? "Comparada con la medición del {0}, tu referencia."
+                                                                 : "Comparada con la medición del {0}, la más antigua de este juego.", WhenText(reference.When))));
                 if (sample == null)
                 {
                     r.Links = new List<RowAction>();
@@ -204,7 +205,7 @@ namespace TweakLedger.UI
             if (id == "ref")
             {
                 FrameMeter.SetReference(run, true);
-                App.ToastMsg("Las mediciones de " + Game(run.Process) + " se comparan ahora con esta");
+                App.ToastMsg(Lang.F("Las mediciones de {0} se comparan ahora con esta", Game(run.Process)));
             }
             else if (id == "unref") FrameMeter.SetReference(run, false);
             else if (id == "del")
@@ -231,17 +232,17 @@ namespace TweakLedger.UI
             foreach (KeyValuePair<string, TweakState> s in App.States) if (s.Value == TweakState.Applied) active++;
             CaptureResult result = null;
             bool cancelledEarly = false;
-            App.RunTask("Empieza en " + Countdown + " s. Cambia al juego.", ctx =>
+            App.RunTask(Lang.F("Empieza en {0} s. Cambia al juego.", Countdown), ctx =>
             {
                 ctx.Stoppable = true;
                 for (int i = Countdown; i > 0; i--)
                 {
                     if (ctx.StopRequested) { cancelledEarly = true; return; }
-                    ctx.Report("Empieza en " + i + " s. Cambia al juego y juega con normalidad.", Countdown - i, Countdown);
+                    ctx.Report(Lang.F("Empieza en {0} s. Cambia al juego y juega con normalidad.", i), Countdown - i, Countdown);
                     Thread.Sleep(1000);
                 }
                 Beep();
-                result = FrameMeter.Capture(seconds, () => ctx.StopRequested, s => ctx.Report("Midiendo: " + s + " de " + seconds + " s. Sigue jugando.", s, seconds));
+                result = FrameMeter.Capture(seconds, () => ctx.StopRequested, s => ctx.Report(Lang.F("Midiendo: {0} de {1} s. Sigue jugando.", s, seconds), s, seconds));
                 Beep();
             }, ctx =>
             {
@@ -256,13 +257,13 @@ namespace TweakLedger.UI
                     List<string[]> lines = new List<string[]>();
                     lines.Add(new[] { "error", "Medición", why });
                     App.SetDetails("No se pudo medir.", lines);
-                    App.ShowResult(Tone.Warning, why.Length > 90 ? "No se pudo medir. Mira los detalles." : why, true, false);
+                    App.ShowResult(Tone.Warning, Lang.T(why).Length > 90 ? "No se pudo medir. Mira los detalles." : why, true, false);
                 }
                 else
                 {
                     result.Run.ActiveTweaks = active;
                     FrameMeter.Add(result.Run);
-                    App.ShowResult(Tone.Success, Game(result.Run.Process) + ": " + Fps(result.Run.Avg) + " FPS de media, mínimos del 1%: " + Fps(result.Run.Low1) + ".", false, false);
+                    App.ShowResult(Tone.Success, Lang.F("{0}: {1} FPS de media, mínimos del 1%: {2}.", Game(result.Run.Process), Fps(result.Run.Avg), Fps(result.Run.Low1)), false, false);
                 }
                 Rebuild();
             });

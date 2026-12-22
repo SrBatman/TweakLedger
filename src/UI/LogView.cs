@@ -194,7 +194,7 @@ namespace TweakLedger.UI
                     if (l.Entry.Level > 0)
                         Gfx.Icon(g, l.Entry.Level == 2 ? Tk.IcError : Tk.IcWarning, Tk.IconS, l.Entry.Level == 2 ? Tk.Danger : Tk.Warning, Tk.S(84), y + (lh - Tk.S(Tk.IconS)) / 2);
                 }
-                Gfx.Left(g, l.Text, Tk.FMono, l.Entry.Level == 2 ? Tk.T1 : Tk.T2, Tk.S(104), y, Width - Tk.S(104) - Tk.S(20), lh);
+                Gfx.Raw(g, l.Text, Tk.FMono, l.Entry.Level == 2 ? Tk.T1 : Tk.T2, Tk.S(104), y, Width - Tk.S(104) - Tk.S(20), lh);
             }
             Gfx.EndClip(g);
             Kit.ScrollThumb(g, ThumbRect(), thumbHot, dragging);

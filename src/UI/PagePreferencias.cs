@@ -6,19 +6,21 @@ using TweakLedger.Tweaks;
 namespace TweakLedger.UI
 {
     /// <summary>
-    /// Preferencias: ajustes de comodidad de Windows que no cambian el rendimiento. Cada interruptor muestra el
-    /// estado real del equipo y se aplica al instante; el valor original queda en Historial, como con los ajustes.
+    /// Preferencias: el idioma de TweakLedger y ajustes de comodidad de Windows que no cambian el rendimiento. Cada interruptor
+    /// muestra el estado real del equipo y se aplica al instante; el valor original queda en Historial, como con los ajustes.
     /// </summary>
     internal sealed class PagePreferencias : Page
     {
         private readonly HashSet<string> working = new HashSet<string>();
         private readonly Dictionary<string, string> errors = new Dictionary<string, string>();
         private List<Preference> prefs;
+        private const string LanguageRow = "language";
 
         public PagePreferencias(MainForm app)
-            : base(app, "preferencias", "Preferencias", "Comodidad de Windows. No cambian el rendimiento y se pueden revertir", Tk.IcPrefs)
+            : base(app, "preferencias", "Preferencias", "El idioma de TweakLedger y la comodidad de Windows. No cambian el rendimiento", Tk.IcPrefs)
         {
             List.Toggled += OnToggled;
+            List.ButtonClicked += r => { if (r.Id == LanguageRow) App.OpenLanguageMenu(List.RectangleToScreen(List.ButtonRect(r))); };
         }
 
         public override void Shown() { Rebuild(); }
@@ -36,6 +38,13 @@ namespace TweakLedger.UI
         private void Rebuild()
         {
             List<Row> rows = new List<Row>();
+            rows.Add(Row.Section(AppInfo.Name, null));
+            Row language = Row.Item(LanguageRow, "Idioma (Language)", "El de los menús, los avisos y los informes. El registro técnico se queda en español");
+            language.Trail = Trail.Button;
+            language.Button = Lang.Choice.Length > 0 ? Lang.Current.Name : Lang.F("Automático: {0}", Lang.Current.Name);
+            language.ButtonKind = BtnKind.Secondary;
+            rows.Add(language);
+            int own = rows.Count;               // lo de TweakLedger sigue ahí aunque Windows no se deje leer
             try
             {
                 if (prefs == null) prefs = Preferences.Available();
@@ -62,12 +71,12 @@ namespace TweakLedger.UI
                         rows.Add(r);
                     }
                 }
-                rows.Add(Row.Foot("El interruptor muestra cómo está tu Windows ahora. Lo que cambies aquí queda en Historial y vuelve a como estaba con Revertir."));
+                rows.Add(Row.Foot("Cada interruptor muestra cómo está tu Windows ahora. Lo que cambies con él queda en Historial y vuelve a como estaba con Revertir."));
             }
             catch (Exception ex)
             {
                 Logger.Error("Preferencias: {0}", ex.ToString());
-                rows.Clear();
+                rows.RemoveRange(own, rows.Count - own);
                 rows.Add(Row.EmptyState(Tk.IcWarning, "No se pudieron leer las preferencias de Windows.", null, true));
             }
             List.SetRows(rows);
@@ -93,13 +102,13 @@ namespace TweakLedger.UI
                 if (error != null) err = error.Message;
                 if (err != null)
                 {
-                    errors[p.Id] = "No se pudo cambiar: " + Copy.Reason(err);
+                    errors[p.Id] = Lang.F("No se pudo cambiar: {0}", Copy.Reason(err));
                     Logger.Warn("Preferencia {0}: {1}", p.Id, err);
                 }
                 else
                 {
                     errors.Remove(p.Id);
-                    string text = (on ? "Activado: " : "Desactivado: ") + p.Title;
+                    string text = Lang.F(on ? "Activado: {0}" : "Desactivado: {0}", p.Title);
                     if (offerUndo) App.ToastMsg(text, "Deshacer", () => Change(p, !on, false));
                     else App.ToastMsg(text);
                 }

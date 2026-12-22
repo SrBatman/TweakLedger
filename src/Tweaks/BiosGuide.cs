@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using TweakLedger.Core;
 
 namespace TweakLedger.Tweaks
 {
@@ -30,7 +31,7 @@ namespace TweakLedger.Tweaks
 
         public string Name { get { return NameOf(Id); } }
 
-        public string EnterStep { get { return "Reinicia el PC y pulsa " + Key + " varias veces nada más encender."; } }
+        public string EnterStep { get { return Lang.F("Reinicia el PC y pulsa {0} varias veces nada más encender.", Key); } }
 
         public List<string> MemorySteps() { return Wrap(Memory); }
 
@@ -127,7 +128,7 @@ namespace TweakLedger.Tweaks
                     g.Key = "Supr o F2";
                     g.Memory.Add("Pulsa F7 para pasar al modo avanzado (Advanced Mode).");
                     g.Memory.Add("Abre «Ai Tweaker» (en las placas ROG se llama «Extreme Tweaker»).");
-                    g.Memory.Add("En «Ai Overclock Tuner» elige " + (!amdCpu ? "«XMP I»" : (ddr5 ? "«EXPO I»" : "«D.O.C.P.»")) + ".");
+                    g.Memory.Add(Lang.F("En «Ai Overclock Tuner» elige «{0}».", !amdCpu ? "XMP I" : (ddr5 ? "EXPO I" : "D.O.C.P.")));
                     g.Rebar.Add("En la primera pantalla (EZ Mode) pulsa el botón «Resize BAR» de la parte superior y déjalo en «On».");
                     g.Rebar.Add("Si no ves ese botón: modo avanzado (F7), «Advanced» > «PCI Subsystem Settings», y deja «Above 4G Decoding» en «Enabled» y «Re-Size BAR Support» en «Auto».");
                     g.Rebar.Add("En «Boot» > «CSM (Compatibility Support Module)», deja «Launch CSM» en «Disabled».");
@@ -135,8 +136,8 @@ namespace TweakLedger.Tweaks
 
                 case "msi":
                     g.Key = "Supr";
-                    g.Memory.Add("En la primera pantalla (EZ Mode), arriba a la izquierda, activa el perfil de memoria: en las BIOS nuevas (Click BIOS X) es un desplegable que pasa de «Standard» a " +
-                                 (amdCpu && ddr5 ? "«EXPO1»" : "«XMP1»") + "; en las anteriores, un botón «" + (amdCpu ? "A-XMP" : "XMP") + "».");
+                    g.Memory.Add(Lang.F("En la primera pantalla (EZ Mode), arriba a la izquierda, activa el perfil de memoria: en las BIOS nuevas (Click BIOS X) es un desplegable que pasa de «Standard» a " +
+                                 "«{0}»; en las anteriores, un botón «{1}».", amdCpu && ddr5 ? "EXPO1" : "XMP1", amdCpu ? "A-XMP" : "XMP"));
                     g.Memory.Add("Si no lo encuentras: modo avanzado (F7), menú «OC», y busca «A-XMP» o «Extreme Memory Profile (XMP)».");
                     g.Rebar.Add("Pulsa F7 para el modo avanzado y abre «Settings» > «Advanced» > «PCI Subsystem Settings».");
                     g.Rebar.Add("Deja «Above 4G memory/Crypto Currency mining» en «Enabled».");
@@ -159,7 +160,8 @@ namespace TweakLedger.Tweaks
                 case "asrock":
                     g.Key = "Supr o F2";
                     g.Memory.Add("Abre «OC Tweaker» > «DRAM Configuration».");
-                    g.Memory.Add("En «Load XMP Setting»" + (amdCpu && ddr5 ? " (en placas AM5 el nombre puede incluir EXPO)" : "") + " elige el perfil 1.");
+                    g.Memory.Add(amdCpu && ddr5 ? "En «Load XMP Setting» (en placas AM5 el nombre puede incluir EXPO) elige el perfil 1."
+                                                : "En «Load XMP Setting» elige el perfil 1.");
                     g.Rebar.Add("En «Boot», deja «CSM» en «Disabled». Si no aparece, desactiva antes «Fast Boot».");
                     g.Rebar.Add("Abre «Advanced» > «Chipset Configuration» (en algunas placas, «PCI Configuration») y deja «Above 4G Decoding» en «Enabled».");
                     g.Rebar.Add("En ese mismo menú, deja «C.A.M. (Clever Access Memory)» o «Re-Size BAR Support» en «Enabled».");

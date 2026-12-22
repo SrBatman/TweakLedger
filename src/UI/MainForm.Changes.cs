@@ -80,7 +80,7 @@ namespace TweakLedger.UI
             }
             if (show < list.Count)
             {
-                Row more = Row.Item(moreId, "y " + (list.Count - show) + " más", null);
+                Row more = Row.Item(moreId, Lang.F("y {0} más", list.Count - show), null);
                 more.Clickable = true;
                 rows.Add(more);
             }
@@ -91,12 +91,12 @@ namespace TweakLedger.UI
             List<Row> rows = new List<Row>();
             if (applies.Count > 0)
             {
-                rows.Add(Row.Section("Se activará (" + applies.Count + ")", null));
+                rows.Add(Row.Section(Lang.F("Se activará ({0})", applies.Count), null));
                 AddReviewItems(rows, applies, full, "more-on");
             }
             if (reverts.Count > 0)
             {
-                rows.Add(Row.Section("Se revertirá (" + reverts.Count + ")", null));
+                rows.Add(Row.Section(Lang.F("Se revertirá ({0})", reverts.Count), null));
                 AddReviewItems(rows, reverts, full, "more-off");
             }
             return rows;
@@ -139,7 +139,7 @@ namespace TweakLedger.UI
             }
             if (net) d.Note("La conexión de red se cortará unos segundos.");
             if (flicker) d.Note("La pantalla parpadeará un momento al cambiar de frecuencia.");
-            foreach (string game in open) d.Warn(game + " está abierto. Ciérralo antes de continuar o sus ajustes se omitirán.");
+            foreach (string game in open) d.Warn(Lang.F("{0} está abierto. Ciérralo antes de continuar o sus ajustes se omitirán.", game));
             if (reboot > 0) d.Note(Copy.N(reboot, "{0} cambio se activará cuando reinicies Windows.", "{0} cambios se activarán cuando reinicies Windows."));
             if (experimental > 0) d.Note(Copy.N(experimental, "Incluye {0} ajuste experimental. Activa uno a la vez para saber cuál funciona.", "Incluye {0} ajustes experimentales. Activa uno a la vez para saber cuál funciona."));
 
@@ -234,7 +234,7 @@ namespace TweakLedger.UI
                 {
                     ctx.Report("Creando punto de restauración de Windows… Tarda de 1 a 2 minutos.", 0, 0);
                     string msg;
-                    bool made = RestorePoint.Create("TweakLedger - antes de aplicar ajustes", out msg);
+                    bool made = RestorePoint.Create(Lang.T("TweakLedger - antes de aplicar ajustes"), out msg);
                     Logger.Info(msg);
                     if (made) Persist("lastRestorePoint", Copy.Stamp(DateTime.Now));
                     else
@@ -250,7 +250,7 @@ namespace TweakLedger.UI
                 {
                     if (ctx.StopRequested) { stopped = true; break; }
                     Step s = steps[i];
-                    ctx.Report((s.Revert ? "Revirtiendo " : "Aplicando ") + (i + 1) + " de " + total + " · " + s.Title, i, total);
+                    ctx.Report(Lang.F(s.Revert ? "Revirtiendo {0} de {1} · {2}" : "Aplicando {0} de {1} · {2}", i + 1, total, s.Title), i, total);
                     string id = s.Id, stepTitle = s.Title;
                     bool rev = s.Revert;
                     int stepNo = i + 1;
@@ -264,14 +264,14 @@ namespace TweakLedger.UI
                     {
                         // El juego vuelve a escribir sus ajustes al salir: lo que se cambie con él abierto se perdería.
                         skip = true;
-                        error = blocker + " estaba abierto. Ciérralo y vuelve a intentarlo.";
+                        error = Lang.F("{0} estaba abierto. Ciérralo y vuelve a intentarlo.", blocker);
                     }
                     else
                     {
                         r = s.Revert ? Restorer.Revert(s.Id, s.AfterRevert) : TweakRunner.Apply(s.Tweak);
                         if (!r.Ok) error = Copy.Reason(string.Join(" ", r.Messages.ToArray()));
                     }
-                    if (skip) { skipped++; lines.Add(new[] { "info", s.Title, "Omitido. " + error }); }
+                    if (skip) { skipped++; lines.Add(new[] { "info", s.Title, Lang.F("Omitido. {0}", error) }); }
                     else if (error != null) { failed++; lines.Add(new[] { "error", s.Title, error }); }
                     else
                     {
@@ -281,7 +281,7 @@ namespace TweakLedger.UI
 
                     TweakState now = s.Tweak != null ? s.Tweak.SafeCheck() : TweakState.Unknown;
                     bool backed = Backup.HasEntries(s.Id);
-                    string rowError = error == null ? null : (s.Revert ? "No se pudo revertir: " : "No se pudo aplicar: ") + error;
+                    string rowError = error == null ? null : Lang.F(s.Revert ? "No se pudo revertir: {0}" : "No se pudo aplicar: {0}", error);
                     ctx.Post(() =>
                     {
                         States[id] = now;
@@ -320,8 +320,7 @@ namespace TweakLedger.UI
                 foreach (Step s in steps)
                     if (s.Revert && TouchesShared(s.Id)) { LoadStartup(null); break; }
                 if (ok > 0) Persist("firstApplyDone", "1");
-                string word = revertOnly ? "revertido" : "aplicado";
-                string done = Copy.N(ok, "{0} cambio " + word, "{0} cambios " + word + "s");
+                string done = revertOnly ? Copy.N(ok, "{0} cambio revertido", "{0} cambios revertidos") : Copy.N(ok, "{0} cambio aplicado", "{0} cambios aplicados");
                 string title;
                 Tone tone = Tone.Success;
                 if (ctx.Error != null)
@@ -330,11 +329,16 @@ namespace TweakLedger.UI
                     tone = Tone.Danger;
                     lines.Add(new[] { "error", "Error inesperado", Copy.Reason(ctx.Error.Message) });
                 }
-                else if (stopped) { title = "Detenido. " + ok + " de " + total + " cambios " + word + "s."; tone = Tone.Warning; }
+                else if (stopped)
+                {
+                    title = Lang.F(revertOnly ? "Detenido. {0} de {1} cambios revertidos." : "Detenido. {0} de {1} cambios aplicados.", ok, total);
+                    tone = Tone.Warning;
+                }
                 else if (failed > 0 || skipped > 0)
                 {
                     int bad = failed + skipped;
-                    title = ok + " de " + total + " cambios " + word + "s. " + Copy.N(bad, "{0} no se pudo ", "{0} no se pudieron ") + (revertOnly ? "revertir." : "aplicar.");
+                    title = Lang.Text(Lang.F(revertOnly ? "{0} de {1} cambios revertidos." : "{0} de {1} cambios aplicados.", ok, total),
+                        revertOnly ? Copy.N(bad, "{0} no se pudo revertir.", "{0} no se pudieron revertir.") : Copy.N(bad, "{0} no se pudo aplicar.", "{0} no se pudieron aplicar."));
                     tone = Tone.Warning;
                 }
                 else title = done;
@@ -344,7 +348,7 @@ namespace TweakLedger.UI
                 {
                     MarkRestartNeeded(rebootIds);
                     if (tone == Tone.Success)
-                        title = done + ". " + Copy.N(rebootIds.Count, "{0} se activa al reiniciar Windows.", "{0} se activan al reiniciar Windows.");
+                        title = Lang.Text(Lang.F("{0}.", done), Copy.N(rebootIds.Count, "{0} se activa al reiniciar Windows.", "{0} se activan al reiniciar Windows."));
                 }
                 SetDetails(title, lines);
                 ShowResult(tone, title, tone != Tone.Success && lines.Count > 0, restart && tone == Tone.Success);
@@ -365,7 +369,7 @@ namespace TweakLedger.UI
                 DialogSpec d = new DialogSpec();
                 d.Kind = DialogKind.Danger;
                 d.Title = "Revertir este ajuste";
-                d.Body = "“" + title + "” volverá al valor que tenía tu PC. La conexión de red se cortará unos segundos.";
+                d.Body = Lang.F("“{0}” volverá al valor que tenía tu PC. La conexión de red se cortará unos segundos.", title);
                 d.Action = "Revertir";
                 if (!Ask(d).Confirmed) return;
             }
@@ -376,7 +380,7 @@ namespace TweakLedger.UI
             HashSet<string> backed = null;
             Dictionary<string, string> applied = null;
             List<Tweak> all = Tweaks;
-            RunTask("Revirtiendo 1 de 1 · " + title, ctx =>
+            RunTask(Lang.F("Revirtiendo 1 de 1 · {0}", title), ctx =>
             {
                 ctx.Post(() => { BusyId = id; BusyReverting = true; NotifyData(); });
                 // Un id que ya no está en el catálogo se revierte igual: el diario guarda todo lo necesario.
@@ -393,11 +397,11 @@ namespace TweakLedger.UI
                 if (ctx.Error != null || !ok)
                 {
                     string why = reason ?? "Windows rechazó el cambio. Revisa los detalles en el registro.";
-                    RowErrors[id] = "No se pudo revertir: " + why;
+                    RowErrors[id] = Lang.F("No se pudo revertir: {0}", why);
                     List<string[]> lines = new List<string[]>();
                     lines.Add(new[] { "error", title, why });
-                    SetDetails("No se pudo revertir: " + title, lines);
-                    ShowResult(Tone.Warning, "No se pudo revertir: " + title, true, false);
+                    SetDetails(Lang.F("No se pudo revertir: {0}", title), lines);
+                    ShowResult(Tone.Warning, Lang.F("No se pudo revertir: {0}", title), true, false);
                     return;
                 }
                 RowErrors.Remove(id);
@@ -410,7 +414,7 @@ namespace TweakLedger.UI
                 else
                 {
                     HideActivity();
-                    ToastMsg("Revertido: " + title);
+                    ToastMsg(Lang.F("Revertido: {0}", title));
                 }
             });
         }
@@ -429,7 +433,8 @@ namespace TweakLedger.UI
             }
             DialogSpec d = new DialogSpec();
             d.Title = "Revertir todos los cambios";
-            d.Body = Copy.N(ids.Count, "Se restaurará el valor original de {0} ajuste. ", "Se restaurarán los valores originales de {0} ajustes. ") + "Cada uno vuelve a como estaba antes de que TweakLedger lo cambiara.";
+            d.Body = Lang.Text(Copy.N(ids.Count, "Se restaurará el valor original de {0} ajuste.", "Se restaurarán los valores originales de {0} ajustes."),
+                "Cada uno vuelve a como estaba antes de que TweakLedger lo cambiara.");
             d.Note("Los programas que activaste o desactivaste en Arranque no cambian: se gestionan allí.");
             if (net) d.Note("La conexión de red se cortará unos segundos.");
             if (reboot > 0) d.Note(Copy.N(reboot, "{0} cambio se completará cuando reinicies Windows.", "{0} cambios se completarán cuando reinicies Windows."));

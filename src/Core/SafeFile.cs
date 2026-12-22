@@ -171,7 +171,7 @@ namespace TweakLedger.Core
             string full = path + "\\" + name;
             // Con una barra o con dos puntos ya no sería un nombre: sería un camino hacia otra carpeta, o una parte de un archivo.
             if (string.IsNullOrEmpty(name) || name.Length > 255 || name == "." || name == ".." || name.IndexOfAny(NotInName) >= 0)
-                throw new IOException("No es el nombre de un archivo (" + full + ")");
+                throw new IOException(Lang.F("No es el nombre de un archivo ({0})", full));
             int bytes = name.Length * 2;
             IntPtr text = Marshal.AllocHGlobal(16 + bytes);          // UNICODE_STRING y, detrás, sus letras
             bool kept = false;
@@ -255,7 +255,7 @@ namespace TweakLedger.Core
 
         private Exception Unreadable()
         {
-            return new IOException("Windows devolvió una lista de archivos que no se entiende (" + path + ")");
+            return new IOException(Lang.F("Windows devolvió una lista de archivos que no se entiende ({0})", path));
         }
 
         /// <summary>
@@ -355,15 +355,15 @@ namespace TweakLedger.Core
             using (SafeFile dir = Look(folder))
             {
                 if (dir == null) return null;
-                if (!dir.IsFolder || dir.IsLink) throw new InvalidDataException(folder + " no es una carpeta normal");
+                if (!dir.IsFolder || dir.IsLink) throw new InvalidDataException(Lang.F("{0} no es una carpeta normal", folder));
                 string name = Path.Combine(folder, relative);
                 using (SafeFile f = Open(name, ReadAttributes | ReadData, ShareAll))
                 {
                     if (f == null) return null;
-                    if (f.IsFolder || f.IsLink || f.Links != 1) throw new InvalidDataException(name + " no es un archivo normal");
+                    if (f.IsFolder || f.IsLink || f.Links != 1) throw new InvalidDataException(Lang.F("{0} no es un archivo normal", name));
                     if (!f.IsInside(dir) || !string.Equals(f.FinalPath.Substring(dir.FinalPath.Length + 1), relative, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException(name + " lleva a otro sitio");
-                    if (f.Length > maxBytes) throw new InvalidDataException(name + " es demasiado grande");
+                        throw new InvalidDataException(Lang.F("{0} lleva a otro sitio", name));
+                    if (f.Length > maxBytes) throw new InvalidDataException(Lang.F("{0} es demasiado grande", name));
                     byte[] all = new byte[f.Length];
                     using (FileStream s = new FileStream(f.handle, FileAccess.Read))
                     {

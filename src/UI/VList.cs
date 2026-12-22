@@ -235,6 +235,13 @@ namespace TweakLedger.UI
             return null;
         }
 
+        /// <summary>Dónde se pintó por última vez el botón de una fila, para abrir un menú bajo él.</summary>
+        public Rectangle ButtonRect(Row r)
+        {
+            foreach (Zone z in zones) if (z.Kind == ZKind.Button && z.Row >= 0 && z.Row < rows.Count && rows[z.Row] == r) return z.Rect;
+            return Rectangle.Empty;
+        }
+
         public int ContentHeight { get { return contentH; } }
         public int ScrollOffset { get { return scroll; } }
         public int ColumnX { get { return colX; } }
@@ -300,7 +307,7 @@ namespace TweakLedger.UI
                             {
                                 bool two = !string.IsNullOrEmpty(r.Sub) || !string.IsNullOrEmpty(r.Error);
                                 if (Embedded) r.MainH = Tk.S(two ? 44 : Tk.DialogItemH);
-                                else r.MainH = Tk.S(two ? Tk.RowH : Tk.RowOneH);
+                                else r.MainH = Tk.S(two ? Tk.RowH : Tk.RowOneH) + SubExtra(r);
                                 break;
                             }
                         case RowKind.Skeleton:

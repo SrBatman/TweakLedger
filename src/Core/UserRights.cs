@@ -153,7 +153,7 @@ namespace TweakLedger.Core
 
         private static Exception Failure()
         {
-            return new IOException("Windows no deja trabajar con los permisos normales de tu cuenta: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
+            return new IOException(Lang.F("Windows no deja trabajar con los permisos normales de tu cuenta: {0}", new Win32Exception(Marshal.GetLastWin32Error()).Message));
         }
     }
 }

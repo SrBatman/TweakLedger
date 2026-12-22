@@ -273,7 +273,7 @@ namespace TweakLedger.Tweaks
             if (v == "0") return "Pantalla completa";
             if (v == "1") return "Pantalla completa en ventana";
             if (v == "2") return "Ventana";
-            return "valor " + v;
+            return Lang.F("valor {0}", v);
         }
 
         internal static bool IniIsOff(string value)
@@ -287,7 +287,7 @@ namespace TweakLedger.Tweaks
             string v = (value ?? "").Trim();
             if (v.Length == 0) return "Sin definir";
             if (IniIsOff(v)) return "Desactivado";
-            return string.Equals(v, "True", StringComparison.OrdinalIgnoreCase) ? "Activado" : "valor " + v;
+            return string.Equals(v, "True", StringComparison.OrdinalIgnoreCase) ? "Activado" : Lang.F("valor {0}", v);
         }
 
         private static string MsiKey(string pnp)
@@ -357,9 +357,9 @@ namespace TweakLedger.Tweaks
             List<Tweak> L = new List<Tweak>();
             {
                 Tweak t = Make(idPrefix + "amd-antilag", CatGpu, "AMD: Radeon Anti-Lag activado",
-                    "AMD Software > Juegos > Gráficos > Radeon Anti-Lag. El procesador deja de adelantarse a la gráfica, así que lo que haces llega antes a la pantalla. " +
+                    Lang.Text("AMD Software > Juegos > Gráficos > Radeon Anti-Lag. El procesador deja de adelantarse a la gráfica, así que lo que haces llega antes a la pantalla. " +
                     "Las mediciones publicadas dan de 2 a 4 ms menos por encima de 150 FPS y hasta 10 ms cerca de 75 FPS, con un pequeño coste de FPS en algunos juegos. " +
-                    "Si el juego tiene Anti-Lag 2, actívalo dentro del juego: es mejor y hace innecesario este. Al activarlo, el driver apaga Radeon Chill. " + Amd.Untested,
+                    "Si el juego tiene Anti-Lag 2, actívalo dentro del juego: es mejor y hace innecesario este. Al activarlo, el driver apaga Radeon Chill.", Amd.Untested),
                     Risk.Moderado, "Bajo", false, false);
                 t.Unavailable = () => Amd.WhyNot(env.Hw, "antilag");
                 t.Check = () =>
@@ -376,10 +376,10 @@ namespace TweakLedger.Tweaks
             {
                 string[] laggy = { "chill", "esync", "frtc", "afmf" };
                 Tweak t = Make(idPrefix + "amd-latency", CatGpu, "AMD: sin funciones del driver que añaden retraso",
-                    "Apaga, solo si están encendidas, las funciones de AMD Software que limitan los FPS o añaden retraso: Radeon Chill (baja los FPS cuando no te mueves), " +
+                    Lang.Text("Apaga, solo si están encendidas, las funciones de AMD Software que limitan los FPS o añaden retraso: Radeon Chill (baja los FPS cuando no te mueves), " +
                     "Enhanced Sync (con fallos conocidos de pantalla negra y caídas de rendimiento), el límite de FPS del driver (el limitador del propio juego tiene " +
                     "menos retraso) y AMD Fluid Motion Frames (los fotogramas generados añaden latencia). Es la configuración de fábrica: si no las activaste, no cambia " +
-                    "nada. No toca Radeon Boost, la nitidez, el escalado ni la sincronización vertical. " + Amd.Untested,
+                    "nada. No toca Radeon Boost, la nitidez, el escalado ni la sincronización vertical.", Amd.Untested),
                     Risk.Moderado, "Bajo", false, false);
                 t.Unavailable = () => Amd.WhyNot(env.Hw, laggy);
                 t.Check = () =>
@@ -533,25 +533,15 @@ namespace TweakLedger.Tweaks
             return step.Ok;
         }
 
-        /// <summary>"A", "A y B" o "A, B y C".</summary>
-        internal static string JoinNames(IList<string> names)
-        {
-            if (names.Count == 0) return "";
-            if (names.Count == 1) return names[0];
-            List<string> head = new List<string>(names);
-            head.RemoveAt(head.Count - 1);
-            return string.Join(", ", head.ToArray()) + " y " + names[names.Count - 1];
-        }
-
         /// <summary>Prioridad Alta de CPU para los procesos de un juego (uno o varios ejecutables, según su versión de DirectX o Vulkan).</summary>
         internal static Tweak GamePriority(string id, string game, string[] exes, bool installed, Risk risk, string extra)
         {
-            Tweak t = Make(id, CatAvz, "Prioridad Alta de CPU para " + game + " (IFEO)",
-                "Windows arranca " + JoinNames(exes) + " con prioridad Alta (Image File Execution Options\\PerfOptions\\CpuPriorityClass = 3). " +
-                "Beneficio NO demostrado en un procesador moderno sin carga de fondo, y la prioridad alta puede quitar tiempo a hilos de audio y entrada. " +
-                extra + " Solo escribe PerfOptions; nunca toca MitigationOptions ni Debugger.",
+            Tweak t = Make(id, CatAvz, Lang.F("Prioridad Alta de CPU para {0} (IFEO)", game),
+                Lang.Text(Lang.F("Windows arranca {0} con prioridad Alta (Image File Execution Options\\PerfOptions\\CpuPriorityClass = 3).", Lang.And(exes)),
+                "Beneficio NO demostrado en un procesador moderno sin carga de fondo, y la prioridad alta puede quitar tiempo a hilos de audio y entrada.",
+                extra, "Solo escribe PerfOptions; nunca toca MitigationOptions ni Debugger."),
                 risk, "Bajo", false, false);
-            t.Unavailable = () => installed ? null : game + " no está instalado";
+            t.Unavailable = () => installed ? null : Lang.F("{0} no está instalado", game);
             t.Check = () =>
             {
                 int ok = 0;
@@ -584,11 +574,11 @@ namespace TweakLedger.Tweaks
                 // En un portátil el plan gasta batería y calienta más: deja de ser recomendado y lo dice.
                 bool laptop = env.Hw.IsLaptop;
                 Tweak t = Make("power-plan", CatEnergia, "Plan de energía TweakLedger Gaming",
-                    "Crea un plan basado en 'Alto rendimiento' y lo activa: estado mínimo del procesador al 100%, sin aparcamiento de núcleos, " +
+                    Lang.Text("Crea un plan basado en 'Alto rendimiento' y lo activa: estado mínimo del procesador al 100%, sin aparcamiento de núcleos, " +
                     "suspensión selectiva de USB desactivada (evita que el mouse o el teclado entren en ahorro), PCI Express sin ASPM y discos sin apagado. " +
                     "No desactiva los estados de reposo de la CPU, porque eso reduce el turbo de los procesadores modernos. " +
-                    "Al revertir vuelve tu plan anterior y se borra este." +
-                    (laptop ? " En un portátil consume más batería y calienta más: úsalo solo enchufado." : ""),
+                    "Al revertir vuelve tu plan anterior y se borra este.",
+                    laptop ? "En un portátil consume más batería y calienta más: úsalo solo enchufado." : null),
                     laptop ? Risk.Moderado : Risk.Seguro, "Medio", !laptop, false);
                 t.Check = () =>
                 {
@@ -714,9 +704,9 @@ namespace TweakLedger.Tweaks
                     gameNames.Add(g.Def.Name);
                 }
                 Tweak t = Make("gpu-pref-games", CatGpu, "Juegos en la gráfica dedicada",
-                    "En un equipo con gráfica integrada y dedicada, Windows decide con cuál arranca cada programa, y a veces elige la integrada. Este ajuste marca " +
-                    (gameNames.Count > 0 ? JoinNames(gameNames) : "tus juegos") + " como 'Alto rendimiento' (Configuración > Sistema > Pantalla > Gráficos) " +
-                    "para que usen siempre la dedicada. Solo cambia la preferencia de esos juegos.",
+                    Lang.F("En un equipo con gráfica integrada y dedicada, Windows decide con cuál arranca cada programa, y a veces elige la integrada. Este ajuste marca " +
+                    "{0} como 'Alto rendimiento' (Configuración > Sistema > Pantalla > Gráficos) para que usen siempre la dedicada. Solo cambia la preferencia de esos juegos.",
+                    gameNames.Count > 0 ? Lang.And(gameNames) : "tus juegos"),
                     Risk.Seguro, "Medio", true, false);
                 t.Unavailable = () =>
                 {
@@ -798,13 +788,13 @@ namespace TweakLedger.Tweaks
                 // cola a un fotograma con "Maximum pre-rendered frames", que sí está documentado. Si el usuario ya eligió "Ultra", se respeta.
                 bool dx12 = nvVer == 0 || nvVer >= GpuSettings.NvLowLatencyDx12Since;
                 Tweak t = Make("nv-lowlatency", CatGpu, "NVIDIA: modo de latencia baja activado",
-                    "Panel de control de NVIDIA > Modo de latencia baja = Activado. El procesador prepara como máximo un fotograma por adelantado en vez de varios, " +
+                    Lang.Text("Panel de control de NVIDIA > Modo de latencia baja = Activado. El procesador prepara como máximo un fotograma por adelantado en vez de varios, " +
                     "así que lo que haces llega antes a la pantalla. Se nota sobre todo cuando la gráfica trabaja al límite, entre 60 y 100 FPS; con un procesador " +
-                    "justo puede costar algún FPS. En los juegos con NVIDIA Reflex manda Reflex, que es mejor: actívalo dentro del juego. " +
-                    (dx12 ? "Actúa en DirectX 9, 11 y 12; no en Vulkan ni OpenGL. "
-                          : "Con tu driver (" + nvVerText + ") solo actúa en DirectX 9 y 11: desde el 551.23 también lo hace en DirectX 12. No actúa en Vulkan ni OpenGL. ") +
+                    "justo puede costar algún FPS. En los juegos con NVIDIA Reflex manda Reflex, que es mejor: actívalo dentro del juego.",
+                    dx12 ? "Actúa en DirectX 9, 11 y 12; no en Vulkan ni OpenGL."
+                         : Lang.F("Con tu driver ({0}) solo actúa en DirectX 9 y 11: desde el 551.23 también lo hace en DirectX 12. No actúa en Vulkan ni OpenGL.", nvVerText),
                     "El modo 'Ultra' se deja para elegirlo a mano: recorta más cuando la gráfica va al 99%, pero puede dar tirones si el límite es el procesador. " +
-                    "Si ya lo tienes en 'Ultra', no se cambia.",
+                    "Si ya lo tienes en 'Ultra', no se cambia."),
                     Risk.Seguro, "Bajo", true, false);
                 t.Unavailable = () => GpuSettings.NvWhyNot(env.Hw, GpuSettings.NvLowLatencySince, GpuSettings.NvPrerenderLimit, 1);
                 t.Check = () =>
@@ -973,11 +963,12 @@ namespace TweakLedger.Tweaks
 
             {
                 Tweak t = Make("hibernate-off", CatWin, "Desactivar la hibernación",
-                    "Elimina el archivo hiberfil.sys, que reserva en el disco de Windows alrededor del 40% de tu RAM (unos " + (env.RamBytes * 4 / 10 / (1L << 30)) +
-                    " GB en este equipo), y con él la hibernación, la suspensión híbrida y el Inicio rápido. Solo libera espacio en disco: no cambia los FPS. " +
-                    (env.Hw.IsLaptop
-                        ? "En un portátil NO conviene: la hibernación es lo que guarda tu trabajo cuando la batería se agota con el equipo suspendido. "
-                        : "Un PC de escritorio que se apaga o se suspende no lo necesita. ") + "Se puede reactivar.",
+                    Lang.Text(
+                        Lang.F("Elimina el archivo hiberfil.sys, que reserva en el disco de Windows alrededor del 40% de tu RAM (unos {0} GB en este equipo), y con él la hibernación, " +
+                               "la suspensión híbrida y el Inicio rápido. Solo libera espacio en disco: no cambia los FPS.", env.RamBytes * 4 / 10 / (1L << 30)),
+                        env.Hw.IsLaptop ? "En un portátil NO conviene: la hibernación es lo que guarda tu trabajo cuando la batería se agota con el equipo suspendido."
+                                        : "Un PC de escritorio que se apaga o se suspende no lo necesita.",
+                        "Se puede reactivar."),
                     env.Hw.IsLaptop ? Risk.Moderado : Risk.Seguro, "Bajo", false, false);
                 string hiberfil = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "hiberfil.sys");
                 t.Check = () => File.Exists(hiberfil) ? TweakState.NotApplied : TweakState.Applied;
@@ -1016,9 +1007,9 @@ namespace TweakLedger.Tweaks
 
             {
                 Tweak t = Make("usb-power", CatInput, "USB/HID: no permitir apagar dispositivos para ahorrar energía",
-                    "Desmarca 'Permitir que el equipo apague este dispositivo' en concentradores USB, mouse, teclado y headset (Administrador de dispositivos). " +
-                    "Evita micro-cortes o despertares lentos de periféricos. Si desconectas y reconectas un dispositivo, Windows puede reactivarlo: vuelve a aplicar." +
-                    (env.Hw.IsLaptop ? " En un portátil gasta algo más de batería." : ""),
+                    Lang.Text("Desmarca 'Permitir que el equipo apague este dispositivo' en concentradores USB, mouse, teclado y headset (Administrador de dispositivos). " +
+                    "Evita micro-cortes o despertares lentos de periféricos. Si desconectas y reconectas un dispositivo, Windows puede reactivarlo: vuelve a aplicar.",
+                    env.Hw.IsLaptop ? "En un portátil gasta algo más de batería." : null),
                     Risk.Seguro, "Bajo", true, false);
                 t.Check = () =>
                 {
@@ -1059,9 +1050,9 @@ namespace TweakLedger.Tweaks
             // ================================================================ RED
             {
                 Tweak t = Make("nic-power", CatRed, "Tarjeta de red sin ahorro de energía",
-                    "Desmarca 'Permitir que el equipo apague este dispositivo' (PnPCapabilities = 24) y desactiva Energy Efficient Ethernet / Green Ethernet / " +
+                    Lang.Text("Desmarca 'Permitir que el equipo apague este dispositivo' (PnPCapabilities = 24) y desactiva Energy Efficient Ethernet / Green Ethernet / " +
                     "Gigabit Lite / Power Saving si tu driver los expone. Evita que el enlace entre en reposo entre paquetes. " +
-                    "La red se reinicia unos segundos al aplicar." + (env.Hw.IsLaptop ? " En un portátil gasta algo más de batería." : ""),
+                    "La red se reinicia unos segundos al aplicar.", env.Hw.IsLaptop ? "En un portátil gasta algo más de batería." : null),
                     Risk.Seguro, "Bajo", true, false);
                 t.Unavailable = () => env.Nic == null ? "no se detectó un adaptador de red físico activo" : null;
                 t.Check = () =>
@@ -1177,8 +1168,9 @@ namespace TweakLedger.Tweaks
 
             {
                 Tweak t = Make("services-extra", CatServ, "Servicios innecesarios fuera",
-                    "Mapas sin conexión (MapsBroker) y Modo demo de tienda (RetailDemo) se deshabilitan; Seguimiento de vínculos distribuidos (TrkWks) pasa a Manual. " +
-                    "No toca Xbox, Store, Windows Update, audio, red, SysMain" + (env.Hw.HasHdd ? " (tienes un disco duro y lo aprovecha)" : "") + " ni anti-cheats.",
+                    Lang.Text("Mapas sin conexión (MapsBroker) y Modo demo de tienda (RetailDemo) se deshabilitan; Seguimiento de vínculos distribuidos (TrkWks) pasa a Manual.",
+                    env.Hw.HasHdd ? "No toca Xbox, Store, Windows Update, audio, red, SysMain (tienes un disco duro y lo aprovecha) ni anti-cheats."
+                                  : "No toca Xbox, Store, Windows Update, audio, red, SysMain ni anti-cheats."),
                     Risk.Seguro, "Bajo", true, false);
                 t.Check = () =>
                 {
@@ -1255,8 +1247,8 @@ namespace TweakLedger.Tweaks
 
             {
                 Tweak t = Make("mem-compression", CatServ, "Desactivar la compresión de memoria",
-                    "Con " + (env.RamBytes / (1L << 30)) + " GB de RAM rara vez hace falta comprimir memoria; al desactivarla la CPU no gasta ciclos comprimiendo/descomprimiendo " +
-                    "cuando tienes muchos programas abiertos. Mejora pequeña. Requiere reiniciar.",
+                    Lang.F("Con {0} GB de RAM rara vez hace falta comprimir memoria; al desactivarla la CPU no gasta ciclos comprimiendo/descomprimiendo " +
+                    "cuando tienes muchos programas abiertos. Mejora pequeña. Requiere reiniciar.", env.RamBytes / (1L << 30)),
                     Risk.Moderado, "Bajo", false, true);
                 t.Unavailable = () => (env.RamBytes > 0 && env.RamBytes < 24L * (1L << 30)) ? "recomendado solo con 24 GB de RAM o más" : null;
                 t.Check = () =>
@@ -1473,10 +1465,10 @@ namespace TweakLedger.Tweaks
             // Lo que tiene respaldo de las funciones de WinUtil y de otros optimizadores, adaptado a este catálogo.
             {
                 Tweak t = Make("services-manual", CatServ, "Servicios poco usados en manual",
-                    "Pone en inicio manual " + RareServices.Length + " servicios que casi nadie usa en un PC de juegos: fax, escáneres y cámaras (WIA), tarjetas inteligentes, " +
+                    Lang.F("Pone en inicio manual {0} servicios que casi nadie usa en un PC de juegos: fax, escáneres y cámaras (WIA), tarjetas inteligentes, " +
                     "sensores, pagos NFC, zona wifi, control parental, telefonía y uso compartido multimedia. En manual no se pierden: Windows los inicia si un programa " +
                     "o un dispositivo los pide. En un Windows actual casi todos ya están en manual y parados, así que el efecto es pequeño; sirve sobre todo para " +
-                    "devolverlos a manual cuando una actualización o un programa los deja en automático. No toca Xbox, Store, audio, red, Bluetooth, impresión ni anti-cheats.",
+                    "devolverlos a manual cuando una actualización o un programa los deja en automático. No toca Xbox, Store, audio, red, Bluetooth, impresión ni anti-cheats.", RareServices.Length),
                     Risk.Seguro, "Bajo", false, false);
                 t.Check = () =>
                 {
@@ -1503,10 +1495,10 @@ namespace TweakLedger.Tweaks
 
             {
                 Tweak t = Make("wpbt-off", CatServ, "Bloquear programas que instala la BIOS (WPBT)",
-                    "Algunas placas y portátiles guardan un programa en la BIOS y Windows lo ejecuta en cada arranque (tabla WPBT): así reaparecen instaladores como " +
-                    "Armoury Crate de ASUS aunque los desinstales. Este ajuste hace que Windows ignore esa tabla." +
-                    (Services.Exists(AsusStub) ? " En tu PC la BIOS instala así el servicio AsusUpdateCheck, que arranca con Windows; también se deshabilita." : "") +
-                    " No afecta a los drivers ni a las actualizaciones de la BIOS.",
+                    Lang.Text("Algunas placas y portátiles guardan un programa en la BIOS y Windows lo ejecuta en cada arranque (tabla WPBT): así reaparecen instaladores como " +
+                    "Armoury Crate de ASUS aunque los desinstales. Este ajuste hace que Windows ignore esa tabla.",
+                    Services.Exists(AsusStub) ? "En tu PC la BIOS instala así el servicio AsusUpdateCheck, que arranca con Windows; también se deshabilita." : null,
+                    "No afecta a los drivers ni a las actualizaciones de la BIOS."),
                     Risk.Seguro, "Bajo", false, true);
                 t.Check = () =>
                 {
@@ -1621,10 +1613,10 @@ namespace TweakLedger.Tweaks
                 mpo.Add(RegSet.D(HKLM, @"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5));
                 if (win24h2) mpo.Add(RegSet.D(HKLM, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "DisableOverlays", 1));
                 L.Add(RegTweak("mpo-off", CatAvz, "Desactivar superposiciones multiplano (MPO)",
-                    "MPO deja que la GPU componga varias capas de imagen sin pasar por el escritorio. Con algunos drivers, y sobre todo con dos monitores de distinta " +
+                    Lang.Text("MPO deja que la GPU componga varias capas de imagen sin pasar por el escritorio. Con algunos drivers, y sobre todo con dos monitores de distinta " +
                     "frecuencia, puede causar parpadeos, pantallazos negros breves o tirones en ventanas y vídeos. Desactivarlo es el arreglo conocido para esos síntomas, " +
-                    "pero quita una vía de baja latencia a los juegos en ventana sin bordes. Actívalo solo si tienes esos síntomas." +
-                    (win24h2 ? " En Windows 11 24H2 se añade el valor DisableOverlays, porque OverlayTestMode por sí solo no siempre basta." : ""),
+                    "pero quita una vía de baja latencia a los juegos en ventana sin bordes. Actívalo solo si tienes esos síntomas.",
+                    win24h2 ? "En Windows 11 24H2 se añade el valor DisableOverlays, porque OverlayTestMode por sí solo no siempre basta." : null),
                     Risk.Moderado, "Bajo", false, true, mpo.ToArray()));
             }
 

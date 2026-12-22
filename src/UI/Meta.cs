@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using TweakLedger.Core;
 using TweakLedger.Tweaks;
 
 namespace TweakLedger.UI
@@ -138,7 +139,7 @@ namespace TweakLedger.UI
             TweakMeta m = Of(id);
             if (m != null) return m.Title;
             Preference p = Preferences.Find(id);
-            return p != null ? "Preferencia: " + p.Title : fallback;
+            return p != null ? Lang.F("Preferencia: {0}", p.Title) : fallback;
         }
 
         /// <summary>Línea de beneficio; si el id no está en la tabla, la primera frase de la descripción del motor.</summary>
@@ -147,9 +148,7 @@ namespace TweakLedger.UI
             TweakMeta m = Of(t.Id);
             if (m != null && !string.IsNullOrEmpty(m.Benefit)) return m.Benefit;
             if (!string.IsNullOrEmpty(t.Summary)) return t.Summary;
-            string d = t.Description ?? "";
-            int dot = d.IndexOf(". ", StringComparison.Ordinal);
-            return dot > 20 ? d.Substring(0, dot + 1) : d;
+            return Copy.FirstSentence(t.Description ?? "", 20);
         }
 
         public static string Topic(Tweak t)
@@ -175,11 +174,12 @@ namespace TweakLedger.UI
         public static bool CutsNetwork(string id) { TweakMeta m = Of(id); return m != null && m.CutsNetwork; }
         public static bool FlickersDisplay(string id) { TweakMeta m = Of(id); return m != null && m.FlickersDisplay; }
 
-        /// <summary>Texto en el que busca Optimizar: título, beneficio, descripción, tema, palabras clave e id, sin acentos.</summary>
+        /// <summary>Texto en el que busca Optimizar: título, beneficio, descripción, tema, palabras clave e id, sin acentos y en el idioma puesto.</summary>
         public static string SearchText(Tweak t)
         {
             TweakMeta m = Of(t.Id);
-            return Fold(Title(t) + " " + Benefit(t) + " " + t.Description + " " + Topic(t) + " " + t.Name + " " + t.Id + " " + (m != null ? m.Keywords : ""));
+            string[] texts = { Title(t), Benefit(t), t.Description, Topic(t), t.Name, t.Id, m != null ? m.Keywords : "" };
+            return Fold(string.Join(" ", Array.ConvertAll<string, string>(texts, Lang.T)));
         }
 
         /// <summary>Minúsculas y sin acentos, para comparar búsquedas.</summary>

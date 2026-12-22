@@ -254,12 +254,12 @@ namespace TweakLedger.UI
                 {
                     AppxInfo a = list[i];
                     string name = a.Name;
-                    ctx.Report("Quitando " + (i + 1) + " de " + n + " · " + a.Title, i, n);
+                    ctx.Report(Lang.F("Quitando {0} de {1} · {2}", i + 1, n, a.Title), i, n);
                     ctx.Post(() => { removingName = name; Rebuild(); });
                     string err = Debloat.Remove(a);
                     if (err == null) { ok++; lines.Add(new[] { "ok", a.Title, "Quitada" }); }
                     else { failed++; lines.Add(new[] { "error", a.Title, Copy.Reason(err) }); }
-                    string rowErr = err == null ? null : "No se pudo quitar: " + Copy.Reason(err);
+                    string rowErr = err == null ? null : Lang.F("No se pudo quitar: {0}", Copy.Reason(err));
                     ctx.Post(() =>
                     {
                         removingName = null;
@@ -280,7 +280,7 @@ namespace TweakLedger.UI
                 App.Persist("didPermanent", "1");
                 string title = failed == 0 && ctx.Error == null
                     ? Copy.N(ok, "{0} app quitada", "{0} apps quitadas")
-                    : ok + " de " + n + " apps quitadas. " + Copy.N(failed + (ctx.Error != null ? 1 : 0), "{0} no se pudo quitar.", "{0} no se pudieron quitar.");
+                    : Lang.Text(Lang.F("{0} de {1} apps quitadas.", ok, n), Copy.N(failed + (ctx.Error != null ? 1 : 0), "{0} no se pudo quitar.", "{0} no se pudieron quitar."));
                 App.SetDetails(title, lines);
                 App.ShowResult(failed == 0 && ctx.Error == null ? Tone.Success : Tone.Warning, title, failed > 0, false);
                 App.LoadApps(null);
@@ -299,7 +299,7 @@ namespace TweakLedger.UI
             }
             if (show < list.Count)
             {
-                Row more = Row.Item("more", "y " + (list.Count - show) + " más", null);
+                Row more = Row.Item("more", Lang.F("y {0} más", list.Count - show), null);
                 more.Clickable = true;
                 rows.Add(more);
             }
@@ -313,7 +313,7 @@ namespace TweakLedger.UI
         private void BuildOffice(List<Row> rows)
         {
             OfficeInfo o = App.OfficeInfo;
-            rows.Add(Intro(string.IsNullOrEmpty(o.Version) ? o.Product : o.Product + " · versión " + o.Version));
+            rows.Add(Intro(string.IsNullOrEmpty(o.Version) ? o.Product : Lang.F("{0} · versión {1}", o.Product, o.Version)));
             rows.Add(Row.Section("Estado de Office", null));
             for (int i = 0; i < 3; i++)
             {
@@ -333,15 +333,17 @@ namespace TweakLedger.UI
             Row divider = Row.Block("divider", w => 1, (im, r) => Gfx.HLine(im.G, Tk.BorderSubtle, r.X, r.Right, r.Y));
             divider.GapBefore = 24;
             rows.Add(divider);
-            Row uninstall = Row.Block("uninstall", w => Tk.S(Tk.InlineCardH), (im, r) =>
+            const string opens = "Abre el desinstalador oficial de Microsoft. TweakLedger no puede deshacerlo.";
+            Func<int> button = () => Kit.ButtonWidth("Desinstalar Office", BtnKind.Danger, Tk.BtnM);
+            Row uninstall = Row.Block("uninstall", w => Tk.S(Tk.InlineCardH) + Gfx.FitExtra(opens, Tk.FBody, w - button() - Tk.S(48)), (im, r) =>
             {
                 Kit.Container(im.G, r);
-                int bw = Kit.ButtonWidth("Desinstalar Office", BtnKind.Danger, Tk.BtnM), bh = Tk.S(Tk.BtnM);
+                int bw = button(), bh = Tk.S(Tk.BtnM);
                 im.Button("uninstall", new Rectangle(r.Right - Tk.S(16) - bw, r.Y + (r.Height - bh) / 2, bw, bh), "Desinstalar Office", BtnKind.Danger,
                           !im.Locked && App.CanChange, false, im.Locked ? Copy.BusyTip : null);
                 int tw = r.Width - bw - Tk.S(48);
                 Gfx.Left(im.G, "Desinstalar Office", Tk.FRow, Tk.T1, r.X + Tk.S(16), r.Y + Tk.S(Tk.RowTitleY), tw, Tk.S(Tk.RowTitleH));
-                Gfx.Left(im.G, "Abre el desinstalador oficial de Microsoft. TweakLedger no puede deshacerlo.", Tk.FBody, Tk.T2, r.X + Tk.S(16), r.Y + Tk.S(Tk.RowSubY), tw, Tk.S(Tk.RowSubH));
+                Gfx.LeftFit(im.G, opens, Tk.FBody, Tk.T2, r.X + Tk.S(16), r.Y + Tk.S(Tk.RowSubY), tw, Tk.S(Tk.RowSubH) + r.Height - Tk.S(Tk.InlineCardH));
             }, "uninstall");
             uninstall.GapBefore = 24;
             rows.Add(uninstall);
@@ -399,7 +401,7 @@ namespace TweakLedger.UI
                 }
                 catch { }
             }
-            return string.Join(", ", open.ToArray());
+            return Lang.Join(", ", open);
         }
 
         private void ApplyOffice()
@@ -416,7 +418,7 @@ namespace TweakLedger.UI
                 d.Body = "Word, Excel, PowerPoint y el resto de Office no abrirán hasta que lo reactives. Tus documentos no se tocan.";
                 d.Note("Puedes reactivarlo cuando quieras en Apps.");
                 string open = OpenOfficeApps();
-                if (open.Length > 0) d.Warn("Cierra " + open + " para continuar.");
+                if (open.Length > 0) d.Warn(Lang.F("Cierra {0} para continuar.", open));
                 d.CanAct = () => OpenOfficeApps().Length == 0;
                 d.Action = "Desactivar Office";
                 if (!App.Ask(d).Confirmed) return;

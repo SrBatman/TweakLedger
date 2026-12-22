@@ -141,28 +141,28 @@ namespace TweakLedger.Tweaks
             t.Id = id;
             t.Category = Catalog.CatAvz;
             t.Game = d.Key;
-            t.Name = d.Name + ": optimizaciones de pantalla completa";
+            t.Name = Lang.F("{0}: optimizaciones de pantalla completa", d.Name);
             t.Short = "Deshabilitar optimizaciones de pantalla completa";
             t.Summary = "La casilla de Compatibilidad de Windows para este juego. Beneficio no demostrado: pruébalo y compara.";
-            t.Description =
-                "Cuando un juego pide «pantalla completa», Windows 10 y 11 lo muestran en realidad como una ventana sin bordes que ellos optimizan, " +
+            t.Description = Lang.Text(
+                Lang.F("Cuando un juego pide «pantalla completa», Windows 10 y 11 lo muestran en realidad como una ventana sin bordes que ellos optimizan, " +
                 "para que Alt+Tab, el volumen y las notificaciones salgan al instante. Microsoft afirma que rinde igual o mejor que la pantalla completa exclusiva de antes, " +
                 "y no hay mediciones publicadas que digan lo contrario; aun así, hay jugadores que notan tirones o más retraso y la quitan. " +
-                "Este ajuste marca en el programa de " + d.Name + " la casilla «Deshabilitar optimizaciones de pantalla completa» (Propiedades > Compatibilidad): " +
+                "Este ajuste marca en el programa de {0} la casilla «Deshabilitar optimizaciones de pantalla completa» (Propiedades > Compatibilidad): " +
                 "el juego vuelve a la pantalla completa exclusiva y, a cambio, Alt+Tab tarda más y la pantalla parpadea al salir. " +
-                "Solo cambia algo si en el juego eliges «Pantalla completa» y el juego usa DirectX 10 u 11." +
-                (d.FsoNote.Length > 0 ? " " + d.FsoNote : "") +
-                " Rige desde la próxima vez que abras el juego y, al revertir, la casilla se desmarca. Pruébalo y quédate con lo que mejor te vaya.";
+                "Solo cambia algo si en el juego eliges «Pantalla completa» y el juego usa DirectX 10 u 11.", d.Name),
+                d.FsoNote,
+                "Rige desde la próxima vez que abras el juego y, al revertir, la casilla se desmarca. Pruébalo y quédate con lo que mejor te vaya.");
             t.Risk = Risk.Seguro;
             t.Impact = "Bajo";
             t.Unavailable = () =>
             {
-                if (!g.Installed) return d.Name + " no está instalado";
+                if (!g.Installed) return Lang.F("{0} no está instalado", d.Name);
                 if (d.FsoWhyNot != null) return d.FsoWhyNot;
                 if (osBuild > 0 && osBuild < SinceBuild) return "Windows añadió estas optimizaciones en la versión 1703 de Windows 10 y este equipo tiene una anterior";
                 // Windows guarda la casilla por usuario: marcada desde otra cuenta, no llegaría a quien juega.
                 if (otherAccount) return "TweakLedger se abrió con una cuenta de Windows distinta de la que inició sesión, y Windows guarda esta casilla por usuario: quedaría marcada en la otra cuenta";
-                if (Targets(g).Count == 0) return "no se encontró el programa de " + d.Name + " en este equipo";
+                if (Targets(g).Count == 0) return Lang.F("no se encontró el programa de {0} en este equipo", d.Name);
                 return null;
             };
             t.Check = () =>
@@ -185,13 +185,13 @@ namespace TweakLedger.Tweaks
                 // El lanzador no se toca: se enseña porque Windows pasa las opciones de compatibilidad de un programa a los que este abre.
                 string launcher = Launcher(d, lib);
                 if (launcher != null && rows.Count > 0 && Flagged(key, launcher))
-                    rows.Add(new[] { Path.GetFileName(launcher) + " (lanzador)", "Deshabilitadas", null });
+                    rows.Add(new[] { Lang.F("{0} (lanzador)", Path.GetFileName(launcher)), "Deshabilitadas", null });
                 return rows;
             };
             t.Apply = ctx =>
             {
                 List<string> list = Targets(g);
-                if (list.Count == 0) { ctx.Warn("{0}", "no se encontró el programa de " + d.Name + "."); return; }
+                if (list.Count == 0) { ctx.Warn("no se encontró el programa de {0}.", d.Name); return; }
                 foreach (string exe in list)
                 {
                     if (Flagged(key, exe)) { ctx.Log("{0}: la casilla ya estaba marcada", Path.GetFileName(exe)); continue; }
@@ -608,7 +608,7 @@ namespace TweakLedger.Tweaks
                     p.Direct = true;
                     p.File = exe;
                     p.Args = args;
-                    p.Via = "el desinstalador de " + d.Name;
+                    p.Via = Lang.F("el desinstalador de {0}", d.Name);
                     return p;
                 }
             }
@@ -621,11 +621,11 @@ namespace TweakLedger.Tweaks
             if (epic)
             {
                 p.Via = "Epic Games Launcher";
-                p.Why = d.Name + " se instaló con Epic Games Launcher, que no ofrece un desinstalador aparte: se quita desde su biblioteca.";
+                p.Why = Lang.F("{0} se instaló con Epic Games Launcher, que no ofrece un desinstalador aparte: se quita desde su biblioteca.", d.Name);
                 p.Steps = new[]
                 {
                     "Abre Epic Games Launcher y entra en Biblioteca.",
-                    "Pulsa los tres puntos (···) de " + d.Name + " y elige Desinstalar.",
+                    Lang.F("Pulsa los tres puntos (···) de {0} y elige Desinstalar.", d.Name),
                     "Confirma en la ventana que aparece."
                 };
                 p.OpenText = "Abrir Epic Games Launcher";
@@ -636,12 +636,12 @@ namespace TweakLedger.Tweaks
             // 4) Nada de lo anterior: los pasos generales de Windows.
             p.Via = "Windows";
             p.Why = root == null
-                ? "TweakLedger reconoce " + d.Name + " por su archivo de ajustes, pero no encontró su carpeta de instalación, así que no sabe con qué se instaló."
-                : "TweakLedger no encontró un desinstalador de " + d.Name + " registrado en Windows.";
+                ? Lang.F("TweakLedger reconoce {0} por su archivo de ajustes, pero no encontró su carpeta de instalación, así que no sabe con qué se instaló.", d.Name)
+                : Lang.F("TweakLedger no encontró un desinstalador de {0} registrado en Windows.", d.Name);
             p.Steps = new[]
             {
                 "Abre Configuración de Windows y entra en Aplicaciones.",
-                "Busca " + d.Name + ", pulsa Desinstalar y confirma.",
+                Lang.F("Busca {0}, pulsa Desinstalar y confirma.", d.Name),
                 "Si no aparece ahí, desinstálalo desde el lanzador con el que lo instalaste."
             };
             p.OpenText = "Abrir Aplicaciones de Windows";

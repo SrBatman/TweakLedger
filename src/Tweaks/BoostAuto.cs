@@ -528,7 +528,7 @@ namespace TweakLedger.Tweaks
             // Se anota antes de hacerlo. La copia va primero porque se revierte en orden inverso: antes la tarea y después lo que abre.
             if (!hadCopy) ctx.Record(CopyKind, null, copy.Exe, false, null, null);
             ctx.Record(TaskKind, null, TaskName, false, null, null);
-            string err = null, what = "guardar la copia que abre";
+            string err = null, trouble = "No se pudo guardar la copia que abre la tarea de inicio: {0}";
             try
             {
                 if (copy.Update()) ctx.Log("Copia de TweakLedger {0} guardada en {1}", AppInfo.Version, copy.Exe);
@@ -546,11 +546,11 @@ namespace TweakLedger.Tweaks
                 if (keep) put = true;
                 else
                 {
-                    what = "quitar la que había para crear de nuevo";
+                    trouble = "No se pudo quitar la que había para crear de nuevo la tarea de inicio: {0}";
                     removed = Tasks.Delete(TaskName, out err);
                     if (removed)
                     {
-                        what = "crear";
+                        trouble = "No se pudo crear la tarea de inicio: {0}";
                         put = Tasks.Create(TaskName, TaskXml(copy.Exe, userSid), out err);
                     }
                 }
@@ -561,7 +561,7 @@ namespace TweakLedger.Tweaks
                 if (!Tasks.Delete(LegacyTaskName, out err)) ctx.Warn("No se pudo quitar la tarea anterior '{0}': {1}", LegacyTaskName, err);
                 return;
             }
-            ctx.Warn("No se pudo {0} la tarea de inicio: {1}", what, err);
+            ctx.Warn(trouble, err);
             if (hadTask)
             {
                 if (removed) ctx.Warn("La que había ya se había quitado para crearla de nuevo: TweakLedger no se abrirá con Windows hasta activarlo otra vez en Game Boost");
@@ -580,7 +580,7 @@ namespace TweakLedger.Tweaks
         {
             string su = SessionUser();
             if (!string.IsNullOrEmpty(su) && !string.Equals(su, Environment.UserName, StringComparison.OrdinalIgnoreCase))
-                return "TweakLedger se abrió con otra cuenta de Windows (" + Environment.UserName + "), distinta de la que inició sesión (" + su + "), así que no puede abrirse solo con tu sesión.";
+                return Lang.F("TweakLedger se abrió con otra cuenta de Windows ({0}), distinta de la que inició sesión ({1}), así que no puede abrirse solo con tu sesión.", Environment.UserName, su);
             return null;
         }
 
@@ -594,9 +594,9 @@ namespace TweakLedger.Tweaks
             t.Id = TweakId;
             t.Category = Catalog.CatJuegos;
             t.Name = AutostartTitle;
-            t.Description = "Crea una tarea programada de Windows («" + TaskName + "») que abre TweakLedger junto al reloj, sin ventana, medio minuto después de iniciar sesión. " +
+            t.Description = Lang.F("Crea una tarea programada de Windows («{0}») que abre TweakLedger junto al reloj, sin ventana, medio minuto después de iniciar sesión. " +
                             "Así Game Boost automático funciona sin abrir TweakLedger a mano. Lo que abre es una copia que se guarda en Archivos de programa, donde solo un " +
-                            "administrador puede cambiarla. Al revertirlo se borran la tarea y la copia, salvo que sea la que está abierta.";
+                            "administrador puede cambiarla. Al revertirlo se borran la tarea y la copia, salvo que sea la que está abierta.", TaskName);
             t.Impact = "Bajo";
             t.Risk = Risk.Seguro;
             t.Hidden = true;

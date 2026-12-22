@@ -200,7 +200,7 @@ namespace TweakLedger.Core
                         rc = StartTrace(out s.session, name, props);
                     }
                     if (rc == ErrorAccessDenied) { error = "Hacen falta permisos de administrador para medir."; return null; }
-                    if (rc != 0) { error = "Windows no pudo iniciar la medición (error " + rc.ToString(CultureInfo.InvariantCulture) + ")."; return null; }
+                    if (rc != 0) { error = Lang.F("Windows no pudo iniciar la medición (error {0}).", rc.ToString(CultureInfo.InvariantCulture)); return null; }
                 }
                 finally { Marshal.FreeHGlobal(props); }
 
@@ -213,7 +213,7 @@ namespace TweakLedger.Core
                     if (rc != 0)
                     {
                         StopByName(name);
-                        error = "Windows no pudo activar el seguimiento de fotogramas (error " + rc.ToString(CultureInfo.InvariantCulture) + ").";
+                        error = Lang.F("Windows no pudo activar el seguimiento de fotogramas (error {0}).", rc.ToString(CultureInfo.InvariantCulture));
                         return null;
                     }
                 }
@@ -230,7 +230,7 @@ namespace TweakLedger.Core
                     int win = Marshal.GetLastWin32Error();
                     StopByName(name);
                     s.Free();
-                    error = "Windows no pudo abrir la medición (error " + win.ToString(CultureInfo.InvariantCulture) + ").";
+                    error = Lang.F("Windows no pudo abrir la medición (error {0}).", win.ToString(CultureInfo.InvariantCulture));
                     return null;
                 }
                 ulong handle = s.trace;

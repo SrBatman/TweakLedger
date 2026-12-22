@@ -148,7 +148,7 @@ namespace TweakLedger.UI
             d.Title = detailsTitle;
             d.Cancel = "Cerrar";
             d.Items = new List<Row>();
-            System.Text.StringBuilder sb = new System.Text.StringBuilder(detailsTitle);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(Lang.T(detailsTitle));
             sb.AppendLine();
             foreach (string[] l in details)
             {
@@ -158,7 +158,7 @@ namespace TweakLedger.UI
                 r.GlyphTone = l[0] == "ok" ? Tone.Success : (l[0] == "warn" ? Tone.Warning : (l[0] == "error" ? Tone.Danger : Tone.Info));
                 r.Static = true;
                 d.Items.Add(r);
-                sb.AppendLine(l[1] + ": " + l[2]);
+                sb.AppendLine(Lang.Say("{0}: {1}", l[1], l[2]));
             }
             string text = sb.ToString();
             d.Extras.Add(new DialogExtra("Copiar detalles", () => CopyText(text), false));
@@ -215,7 +215,7 @@ namespace TweakLedger.UI
             try
             {
                 Logger.Info("Reinicio de Windows solicitado por el usuario");
-                Shell.Start(Shell.Sys("shutdown.exe"), "/r /t 5 /c \"TweakLedger: reinicio para completar los cambios\"");
+                Shell.Start(Shell.Sys("shutdown.exe"), "/r /t 5 /c \"" + Lang.T("TweakLedger: reinicio para completar los cambios") + "\"");
             }
             catch (Exception ex)
             {

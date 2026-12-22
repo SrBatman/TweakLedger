@@ -32,6 +32,7 @@ namespace TweakLedger.UI
         }
 
         private static ToolTip tip;
+        private static readonly Dictionary<Control, string> tips = new Dictionary<Control, string>();       // en español
 
         public static void Warn(string where, Exception ex)
         {
@@ -64,11 +65,19 @@ namespace TweakLedger.UI
                         Gfx.Wrap(e.Graphics, e.ToolTipText, Tk.FBody, Tk.T1, Tk.S(10), Tk.S(6), e.Bounds.Width - Tk.S(18), e.Bounds.Height - Tk.S(8));
                     };
                 }
-                string cur = tip.GetToolTip(c);
+                string cur;
+                tips.TryGetValue(c, out cur);
                 if ((cur ?? "") == (text ?? "")) return;
-                tip.SetToolTip(c, string.IsNullOrEmpty(text) ? null : text);
+                if (string.IsNullOrEmpty(text)) tips.Remove(c); else tips[c] = text;
+                tip.SetToolTip(c, string.IsNullOrEmpty(text) ? null : Lang.T(text));
             }
             catch (Exception ex) { Warn("tooltip", ex); }
+        }
+
+        /// <summary>Pone las ayudas en el idioma nuevo (ver MainForm.ShowLanguage).</summary>
+        public static void TranslateTips()
+        {
+            foreach (KeyValuePair<Control, string> t in tips) tip.SetToolTip(t.Key, Lang.T(t.Value));
         }
     }
 
@@ -125,14 +134,23 @@ namespace TweakLedger.UI
 
         public FControl()
         {
+            // CacheText: Text devuelve el mismo objeto que se le dio. Sin él sería una copia, y los textos con datos no se podrían traducir.
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
-                     ControlStyles.ResizeRedraw, true);
+                     ControlStyles.ResizeRedraw | ControlStyles.CacheText, true);
             SetStyle(ControlStyles.Selectable, false);
             BackColor = Tk.Canvas;
             ForeColor = Tk.T1;
-            Font = Tk.FBody;
             TabStop = false;
         }
+
+        /// <summary>El nombre del control para los lectores de pantalla, en el idioma puesto.</summary>
+        private sealed class Spoken : ControlAccessibleObject
+        {
+            public Spoken(Control owner) : base(owner) { }
+            public override string Name { get { return Lang.T(base.Name); } set { base.Name = value; } }
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Spoken(this); }
 
         /// <summary>Parte visible del control (sin el margen del anillo de foco).</summary>
         public Rectangle Face { get { return new Rectangle(Halo, Halo, Math.Max(0, Width - 2 * Halo), Math.Max(0, Height - 2 * Halo)); } }
@@ -613,7 +631,6 @@ namespace TweakLedger.UI
             box.BorderStyle = BorderStyle.None;
             box.BackColor = Tk.Surface;
             box.ForeColor = Tk.T1;
-            box.Font = Tk.FBody;
             box.Visible = false;
             box.TabStop = false;
             box.TextChanged += (s, e) =>

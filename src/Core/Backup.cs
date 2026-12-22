@@ -186,7 +186,7 @@ namespace TweakLedger.Core
 
         public void Warn(string fmt, params object[] args)
         {
-            string m = (args == null || args.Length == 0) ? fmt : string.Format(CultureInfo.InvariantCulture, fmt, args);
+            string m = (args == null || args.Length == 0) ? fmt : Lang.F(fmt, args);
             Warnings.Add(m);
             Logger.Warn("  [{0}] {1}", TweakId, m);
         }

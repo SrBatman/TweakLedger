@@ -26,6 +26,7 @@ namespace TweakLedger.UI
         private readonly List<Change> changes = new List<Change>();
         private bool readFailed;
         private Rectangle moreRect;
+        private int noteY;
 
         public PageHistorial(MainForm app)
             : base(app, "historial", "Historial", "Todo lo que TweakLedger cambió en tu PC, listo para revertir", Tk.IcHistory)
@@ -83,9 +84,20 @@ namespace TweakLedger.UI
             folder.Place(right - fw, y + (Tk.S(32) - bh) / 2, fw, bh);
             int cw = copy.WidthFor(Tk.BtnS);
             copy.Place(right - fw - Tk.S(4) - cw, y + (Tk.S(32) - bh) / 2, cw, bh);
-            int top = y + Tk.S(40);
+            noteY = y + Tk.S(40);
+            int top = noteY + (LogNote ? Tk.S(24) : 0);
             log.SetBounds(ColX, top, ColW, Math.Max(Tk.S(240), Height - top - Tk.S(Tk.BodyPadBottom)));
             return y;
+        }
+
+        /// <summary>El registro no se traduce: a quien usa otro idioma se le dice, para que no parezca un descuido.</summary>
+        private static bool LogNote { get { return Lang.Current.Code != Lang.Source; } }
+
+        protected override void Render(Graphics g)
+        {
+            base.Render(g);
+            if (Tabs.Selected == 1 && LogNote)
+                Gfx.Left(g, "Este registro se escribe siempre en español, sea cual sea el idioma de TweakLedger.", Tk.FCap, Tk.T3, ColX, noteY, ColW, Tk.S(16));
         }
 
         public override void Shown() { OnTabChanged(); }
@@ -185,8 +197,8 @@ namespace TweakLedger.UI
 
         private Row ChangeRow(Change c, int group)
         {
-            string when = c.When == DateTime.MinValue ? "" : (group <= 1 ? Copy.Clock(c.When) : Copy.Day(c.When));
-            string meta = (when.Length > 0 ? when + " · " : "") + Copy.N(c.Values, "{0} valor guardado", "{0} valores guardados");
+            string meta = Copy.N(c.Values, "{0} valor guardado", "{0} valores guardados");
+            if (c.When != DateTime.MinValue) meta = Lang.F("{0} · {1}", group <= 1 ? Copy.Clock(c.When) : Copy.Day(c.When), meta);
             Row r = Row.Item("chg-" + c.Id, c.Title, meta);
             r.Data = c;
             r.Expandable = true;
@@ -245,11 +257,13 @@ namespace TweakLedger.UI
                 for (int i = 0; i < show; i++)
                 {
                     UndoEntry e = entries[i];
-                    string what = (string.IsNullOrEmpty(e.Target) ? "" : e.Target + (string.IsNullOrEmpty(e.Name) ? "" : "\\")) + (e.Name ?? "");
+                    // Una clave nueva no tiene más nombre que el suyo: en Name lleva una nota para el registro.
+                    string name = e.Kind == "regkey" ? null : e.Name;
+                    string what = (string.IsNullOrEmpty(e.Target) ? "" : e.Target + (string.IsNullOrEmpty(name) ? "" : "\\")) + (name ?? "");
                     string orig = e.Existed ? (string.IsNullOrEmpty(e.Data) ? "(vacío)" : e.Data) : "(no existía)";
-                    pairs.Add(new[] { KindName(e.Kind), what + "  =  " + orig });
+                    pairs.Add(new[] { KindName(e.Kind), Lang.F("{0}  =  {1}", what, orig) });
                 }
-                if (entries.Count > show) pairs.Add(new[] { "", "… y " + (entries.Count - show) + " más" });
+                if (entries.Count > show) pairs.Add(new[] { "", Lang.F("… y {0} más", entries.Count - show) });
             }
             catch (Exception ex) { Ui.Warn("detalle de cambio", ex); }
             d.Add(Detail.Heading("Valores originales guardados"));
@@ -297,7 +311,7 @@ namespace TweakLedger.UI
             string msg = "";
             App.RunTask("Creando punto de restauración de Windows… Tarda de 1 a 2 minutos.", ctx =>
             {
-                ok = RestorePoint.Create("TweakLedger - punto manual", out msg);
+                ok = RestorePoint.Create(Lang.T("TweakLedger - punto manual"), out msg);
                 Logger.Info(msg);
             }, ctx =>
             {

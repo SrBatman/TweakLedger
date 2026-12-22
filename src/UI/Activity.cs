@@ -177,7 +177,7 @@ namespace TweakLedger.UI
             int s16 = Tk.S(Tk.IconM), cy = line + (Height - line - s16) / 2;
             if (running) Kit.Spinner(g, new Rectangle(x, cy, s16, s16), 2f, Kit.SpinPhase());
             else Gfx.Icon(g, tone == Tone.Danger ? Tk.IcError : (tone == Tone.Warning ? Tk.IcWarning : Tk.IcSuccess), Tk.IconM, Tk.ToneColor(tone), x, cy);
-            Gfx.Left(g, Text, Tk.FBody, Tk.T1, x + s16 + Tk.S(8), line, textLimit - (x + s16 + Tk.S(8)), Height - line);
+            Gfx.LeftFit(g, Text, Tk.FBody, Tk.T1, x + s16 + Tk.S(8), line, textLimit - (x + s16 + Tk.S(8)), Height - line);
         }
     }
 
@@ -204,8 +204,9 @@ namespace TweakLedger.UI
             onAction = onActionClick;
             int m = Tk.S(Edge);
             int aw = string.IsNullOrEmpty(action) ? 0 : Gfx.W(action, Tk.FLabel) + Tk.S(16);
-            int w = Math.Max(Tk.S(Tk.ToastMinW), Math.Min(Tk.S(Tk.ToastMaxW), Gfx.W(text, Tk.FBody) + aw + Tk.S(32) + Tk.S(2)));
-            int h = Tk.S(Tk.ToastH);
+            int full = Gfx.W(text, Tk.FBody) + aw + Tk.S(32) + Tk.S(2), most = Tk.S(Tk.ToastMaxW);
+            int w = Math.Max(Tk.S(Tk.ToastMinW), Math.Min(most, full));
+            int h = Tk.S(Tk.ToastH) + (full > most ? Gfx.LineH(Tk.FBody) : 0);      // si no cabe en una línea, crece para dos
             Bounds = new Rectangle(columnX + (columnW - w) / 2 - m, bottom - h - m, w + 2 * m, h + 2 * m);
             using (GraphicsPath p = Gfx.RR(1, 1, Width - 2, Height - 2, Tk.S(Tk.R10) + m - 1)) Region = new Region(p);
             Visible = true;
@@ -259,7 +260,7 @@ namespace TweakLedger.UI
             Kit.Floating(g, f, Tk.R10, Tk.ShadowA);
             Rectangle l = LinkRect;
             int textRight = l.IsEmpty ? f.Right - Tk.S(16) : l.X - Tk.S(16);
-            Gfx.Left(g, Text, Tk.FBody, Tk.T1, f.X + Tk.S(16), f.Y, textRight - f.X - Tk.S(16), f.Height);
+            Gfx.LeftFit(g, Text, Tk.FBody, Tk.T1, f.X + Tk.S(16), f.Y, textRight - f.X - Tk.S(16), f.Height);
             if (!l.IsEmpty)
                 Gfx.Left(g, action, linkHot ? Tk.FLabelUnderline : Tk.FLabel, linkDown ? Tk.T1 : Tk.AccentText, l.X, l.Y, l.Width + Tk.S(4), l.Height);
         }
@@ -307,7 +308,7 @@ namespace TweakLedger.UI
     {
         private readonly List<string> labels = new List<string>();
         private readonly List<Action> actions = new List<Action>();
-        private int hover = -1;
+        private int hover = -1, marked = -1;
         private const int Edge = 4;
 
         public MenuPopup()
@@ -319,27 +320,22 @@ namespace TweakLedger.UI
         public bool IsOpen { get { return Visible; } }
 
         /// <summary>Abre el menú 4 px bajo el ancla, alineado a su borde derecho. Las coordenadas son del padre del menú.</summary>
-        public void Open(Rectangle anchor, string[] items, Action[] handlers) { Open(anchor, items, handlers, false); }
-
         /// <param name="atPoint">El ancla es el punto de un clic derecho: el menú nace ahí, hacia la derecha y hacia abajo.</param>
-        public void Open(Rectangle anchor, string[] items, Action[] handlers, bool atPoint)
-        {
-            Open(anchor, items, handlers, atPoint, Rectangle.Empty);
-        }
-
         /// <param name="within">
         /// Franja del padre de la que el menú no debe salirse por los lados (vacía: toda la ventana). La usan los botones que
         /// no están pegados al borde derecho de su página: su menú, alineado a la derecha, taparía la barra lateral.
         /// </param>
-        public void Open(Rectangle anchor, string[] items, Action[] handlers, bool atPoint, Rectangle within)
+        /// <param name="mark">La opción que ya está puesta, con una marca al final de su línea; -1 si el menú no es de elegir una.</param>
+        public void Open(Rectangle anchor, string[] items, Action[] handlers, bool atPoint, Rectangle within, int mark)
         {
             labels.Clear();
             actions.Clear();
             labels.AddRange(items);
             actions.AddRange(handlers);
+            marked = mark;
             int m = Tk.S(Edge);
             int w = Tk.S(Tk.MenuMinW);
-            foreach (string s in items) w = Math.Max(w, Gfx.W(s, Tk.FBody) + Tk.S(24) + Tk.S(Tk.MenuPad) * 2);
+            foreach (string s in items) w = Math.Max(w, Gfx.W(s, Tk.FBody) + Tk.S(24) + Tk.S(Tk.MenuPad) * 2 + (mark < 0 ? 0 : MarkW));
             int h = items.Length * Tk.S(Tk.MenuItemH) + Tk.S(Tk.MenuPad) * 2;
             int gap = atPoint ? 0 : Tk.S(4);
             int x = atPoint ? anchor.X - m : anchor.Right - w - m;
@@ -370,6 +366,9 @@ namespace TweakLedger.UI
             if (Visible) Visible = false;
         }
 
+        /// <summary>Lo que ocupa la marca de la opción puesta, con su separación.</summary>
+        private static int MarkW { get { return Tk.S(Tk.IconS) + Tk.S(16); } }
+
         private Rectangle ItemRect(int i)
         {
             int m = Tk.S(Edge), pad = Tk.S(Tk.MenuPad);
@@ -385,6 +384,7 @@ namespace TweakLedger.UI
                 Rectangle r = ItemRect(i);
                 if (i == hover) Gfx.FillRR(g, Tk.White(Down ? Tk.PressOverlayA : Tk.HoverOverlayA), r, Tk.S(Tk.R6));
                 Gfx.Left(g, labels[i], Tk.FBody, Tk.T1, r.X + Tk.S(12), r.Y, r.Width - Tk.S(24), r.Height);
+                if (i == marked) Gfx.Icon(g, Tk.IcCheck, Tk.IconS, Tk.AccentText, r.Right - Tk.S(12) - Tk.S(Tk.IconS), r.Y + (r.Height - Tk.S(Tk.IconS)) / 2);
             }
         }
 

@@ -134,6 +134,13 @@ namespace TweakLedger.UI
         /// <summary>F5.</summary>
         public virtual void Reload() { }
 
+        /// <summary>Cambió el idioma: los textos miden otra cosa.</summary>
+        public void Remeasure()
+        {
+            Arrange();
+            List.Reflow();
+        }
+
         /// <summary>El usuario eligió en la barra lateral la página que ya está viendo (una vista interior vuelve a su principio).</summary>
         public virtual void Reselected() { }
 

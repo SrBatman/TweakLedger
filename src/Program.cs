@@ -69,10 +69,10 @@ namespace TweakLedger
 
         private static void Tell(string text, MessageBoxIcon icon)
         {
-            MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, icon);
+            MessageBox.Show(Lang.T(text), AppInfo.Name, MessageBoxButtons.OK, icon);
         }
 
-        /// <summary>Informes y pruebas: no abren la ventana de trabajo. Son los únicos que admiten --datos.</summary>
+        /// <summary>Informes y pruebas: no abren la ventana de trabajo. Son los únicos que admiten --datos y --lang.</summary>
         private static readonly string[] Reports = { "--analyze", "--gpu-report", "--games-report", "--measure", "--selftest", "--screenshots" };
 
         /// <summary>Saca de los argumentos "nombre valor" y devuelve el valor: null si no está, vacío si le falta.</summary>
@@ -101,7 +101,9 @@ namespace TweakLedger
                 // Proceso auxiliar del driver AMD: hace una consulta o un cambio y termina. No abre ventana ni escribe en el registro de sucesos.
                 if (args.Length > 0 && args[0].ToLowerInvariant() == "--amd-helper") return AmdHelper.Execute(args);
 
-                string dataRoot = TakeOption(ref args, "--datos");
+                // Hasta que se puedan leer los ajustes, los avisos salen en el idioma de Windows.
+                Lang.Use(null);
+                string dataRoot = TakeOption(ref args, "--datos"), language = TakeOption(ref args, "--lang");
                 string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
                 bool report = Array.IndexOf(Reports, mode) >= 0 && (mode != "--screenshots" || args.Length > 1);
                 if (dataRoot != null)
@@ -109,12 +111,26 @@ namespace TweakLedger
                     if (!report || dataRoot.Length == 0)
                     {
                         // La ventana usa siempre los datos del equipo: con otros, lo que aplicara no quedaría en el diario de verdad.
-                        Tell("--datos va seguido de una carpeta y solo sirve junto a " + string.Join(", ", Reports) + ".", MessageBoxIcon.Information);
+                        Tell(Lang.F("--datos va seguido de una carpeta y solo sirve junto a {0}.", string.Join(", ", Reports)), MessageBoxIcon.Information);
                         return 2;
                     }
                     AppInfo.UseDataRoot(dataRoot);
                 }
-                if (report) return PrepareData(mode, true) ? Report(mode, args) : 3;
+                if (language != null && (!report || Lang.Find(language) == null))
+                {
+                    // La ventana usa el que se elige en Preferencias.
+                    Tell(Lang.F("--lang va seguido de un idioma ({0}) y solo sirve junto a {1}.",
+                        string.Join(", ", Array.ConvertAll(Lang.All, l => l.Code)), string.Join(", ", Reports)), MessageBoxIcon.Information);
+                    return 2;
+                }
+                if (report)
+                {
+                    if (!PrepareData(mode, true)) return 3;
+                    // Lo que mira la autoprueba son los textos en español, que son los que maneja el programa por dentro.
+                    if (mode == "--selftest") Lang.Use(Lang.Source);
+                    else if (language != null) Lang.Use(language);
+                    return Report(mode, args);
+                }
 
                 // --tray: arranque con Windows para Game Boost automático; oculto junto al reloj y sin avisos de ningún tipo.
                 // --wait: reapertura con permisos; espera a que la ventana anterior termine de cerrarse.
@@ -123,7 +139,7 @@ namespace TweakLedger
             catch (Exception ex)
             {
                 Logger.Error("Error fatal: {0}", ex.ToString());
-                try { Tell("Error fatal: " + ex.Message, MessageBoxIcon.Error); } catch { }
+                try { Tell(Lang.F("Error fatal: {0}", ex.Message), MessageBoxIcon.Error); } catch { }
                 return 1;
             }
         }
@@ -139,6 +155,7 @@ namespace TweakLedger
                 return false;
             }
             Logger.Info("TweakLedger {0} iniciado (modo='{1}', admin={2})", AppInfo.Version, mode, Elevation.IsAdmin());
+            Lang.Use(UserSettings.Current.GetUi(MainForm.LanguageKey, null));
             return true;
         }
 
@@ -196,7 +213,7 @@ namespace TweakLedger
             {
                 Logger.Error("Excepcion en la interfaz: {0}", e.Exception.ToString());
                 if (MainForm.InTray) return;   // oculto junto al reloj: no se interrumpe el juego con un aviso
-                Tell("Error inesperado: " + e.Exception.Message + "\n\nDetalles en la página Registro.", MessageBoxIcon.Error);
+                Tell(Lang.F("Error inesperado: {0}\n\nDetalles en Historial, en la pestaña Registro técnico.", e.Exception.Message), MessageBoxIcon.Error);
             };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Logger.Error("Excepcion no controlada: {0}", Convert.ToString(e.ExceptionObject));
         }
@@ -225,8 +242,8 @@ namespace TweakLedger
                     {
                         if (OtherVersionOpen())
                         {
-                            Tell("Ya hay otra versión de TweakLedger abierta, quizá junto al reloj.\n\n" +
-                                 "Ciérrala (clic derecho en su icono > «Salir de TweakLedger») y vuelve a abrir esta, que es la " + AppInfo.Version + ".", MessageBoxIcon.Information);
+                            Tell(Lang.F("Ya hay otra versión de TweakLedger abierta, quizá junto al reloj.\n\n" +
+                                 "Ciérrala (clic derecho en su icono > «Salir de TweakLedger») y vuelve a abrir esta, que es la {0}.", AppInfo.Version), MessageBoxIcon.Information);
                             return 0;
                         }
                         if (SignalShow()) return 0;                  // el que está abierto (quizá junto al reloj) muestra su ventana
