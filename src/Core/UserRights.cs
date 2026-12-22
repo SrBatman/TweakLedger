@@ -78,11 +78,18 @@ namespace TweakLedger.Core
         /// </summary>
         public static void AsProgram(Action work)
         {
-            bool was = limited;
-            if (!was && !Borrowed()) { work(); return; }
+            bool was = limited, borrowed = Borrowed();
+            if (!was && !borrowed) { work(); return; }
             limited = false;
             try { WindowsIdentity.RunImpersonated(SafeAccessTokenHandle.InvalidHandle, work); }
-            finally { limited = was; }
+            finally
+            {
+                limited = was;
+                // .NET devuelve después al hilo los permisos que tenía. Si Windows no le deja, lo que quedara por hacer se haría
+                // con los del programa creyendo que son los de la cuenta, y quien llama desde el registro ni se enteraría del
+                // error: ahí se para todo, que es lo que hace .NET cuando lo que no puede es quitárselos.
+                if (borrowed && !Borrowed()) Environment.FailFast("TweakLedger no pudo volver a trabajar con los permisos normales de la cuenta.");
+            }
         }
 
         /// <summary>¿Trabaja este hilo con unos permisos que no son los del programa?</summary>

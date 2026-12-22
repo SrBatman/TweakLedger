@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -44,6 +43,16 @@ namespace TweakLedger.Core
 
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetEnvironmentStringsW();
+
+        [DllImport("kernel32.dll")]
+        private static extern bool FreeEnvironmentStringsW(IntPtr block);
+
+        /// <summary>La lista entera: cada variable acabada en un carácter nulo, y otro más al final.</summary>
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool SetEnvironmentStringsW(char[] block);
 
         /// <summary>0 si las dos direcciones de memoria corresponden al mismo archivo; la primera tiene que ser la de un programa cargado.</summary>
         [DllImport("ntdll.dll")]
@@ -110,18 +119,81 @@ namespace TweakLedger.Core
         /// <summary>
         /// Windows busca ProgramData con la variable SystemDrive, y una del usuario con ese nombre taparía la de verdad: los datos
         /// de las versiones anteriores, y lo que se limpia ahí, se buscarían donde ella dijera. SystemDirectory no sale de ninguna variable.
+        ///
+        /// Quien abre el programa puede además pasarle la misma variable dos veces (lo hacen algunas consolas, con otras
+        /// mayúsculas). Windows usa entonces la primera y .NET la última, y al preparar el entorno de cualquier programa .NET falla.
+        /// Por eso no se corrigen una a una, que con repetidas sería acertar con cuál cambia o quita Windows: se escribe la lista
+        /// entera de una vez, con una sola de cada nombre y esas tres con su valor de verdad.
         /// </summary>
         internal static void FixVariables()
         {
             string windows = Path.GetDirectoryName(Environment.SystemDirectory);
+            List<string> all = Variables();
+            if (all != null && SetVariables(Clean(all, windows))) return;
+            // Windows no dio la lista o no dejó cambiarla: al menos esas tres, en la que él usa.
             Environment.SetEnvironmentVariable("SystemDrive", windows.Substring(0, 2));
             Environment.SetEnvironmentVariable("SystemRoot", windows);
             Environment.SetEnvironmentVariable("windir", windows);
-            // Quien abre el programa puede pasarle dos variables con el mismo nombre salvo por las mayúsculas (lo hacen algunas
-            // consolas), y .NET falla entonces al preparar el entorno de cualquier programa que se abra después. Se deja una de cada.
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
-                if (!seen.Add((string)variable.Key)) Environment.SetEnvironmentVariable((string)variable.Key, null);
+        }
+
+        /// <summary>
+        /// Esa lista sin repeticiones: de cada nombre queda la primera, que es la que Windows ya estaba usando, y las tres que
+        /// dicen dónde está Windows quedan con ese valor, las pasaran como las pasaran. En el orden en que Windows las guarda: por
+        /// nombre y sin distinguir mayúsculas.
+        /// </summary>
+        internal static List<string> Clean(IEnumerable<string> variables, string windows)
+        {
+            List<string> clean = new List<string>();
+            HashSet<string> seen = new HashSet<string>(new[] { "SystemDrive", "SystemRoot", "windir" }, StringComparer.OrdinalIgnoreCase);
+            foreach (string variable in variables)
+            {
+                string name = NameOf(variable);
+                if (name != null && seen.Add(name)) clean.Add(variable);
+            }
+            clean.Add("SystemDrive=" + windows.Substring(0, 2));
+            clean.Add("SystemRoot=" + windows);
+            clean.Add("windir=" + windows);
+            clean.Sort((a, b) => string.Compare(NameOf(a), NameOf(b), StringComparison.OrdinalIgnoreCase));
+            return clean;
+        }
+
+        /// <summary>
+        /// El nombre de una variable de esa lista (nombre=valor); null si eso no es una variable. Las que usa Windows para recordar
+        /// la carpeta actual de cada disco empiezan por un signo igual, que es parte de su nombre.
+        /// </summary>
+        internal static string NameOf(string variable)
+        {
+            int equals = variable.Length < 2 ? -1 : variable.IndexOf('=', 1);
+            return equals < 0 ? null : variable.Substring(0, equals);
+        }
+
+        /// <summary>Las variables de entorno de este programa tal como las tiene Windows (nombre=valor), repetidas incluidas. null si no las da.</summary>
+        internal static List<string> Variables()
+        {
+            IntPtr block = GetEnvironmentStringsW();
+            if (block == IntPtr.Zero) return null;
+            try
+            {
+                List<string> all = new List<string>();
+                for (IntPtr at = block; ; )
+                {
+                    string variable = Marshal.PtrToStringUni(at);
+                    if (variable.Length == 0) return all;
+                    all.Add(variable);
+                    at = IntPtr.Add(at, (variable.Length + 1) * 2);
+                }
+            }
+            finally { FreeEnvironmentStringsW(block); }
+        }
+
+        /// <summary>Cambia de una vez todas las variables de entorno de este programa por esa lista. false si Windows no lo hace.</summary>
+        internal static bool SetVariables(List<string> variables)
+        {
+            StringBuilder block = new StringBuilder();
+            foreach (string variable in variables) block.Append(variable).Append('\0');
+            block.Append('\0');
+            try { return SetEnvironmentStringsW(block.ToString().ToCharArray()); }
+            catch (EntryPointNotFoundException) { return false; }       // un Windows que no la tiene
         }
 
         /// <summary>Dónde está, para mostrarlo o compararlo. Para volver a abrirlo, ToRun.</summary>

@@ -143,6 +143,13 @@ namespace TweakLedger.Core
         public const int Cancelled = -3;
 
         private const string TempName = "temp", CompatLayer = "__COMPAT_LAYER";
+
+        /// <summary>
+        /// Permisos de la carpeta temporal propia: en ella y en lo que contenga solo entran los administradores y Windows. Las
+        /// demás cuentas pueden ver qué es y qué permisos tiene, sin entrar ni ver qué hay dentro: es lo que mira ProtectedFolder
+        /// para dar por buena la carpeta de datos, y sin ello TweakLedger abierto sin permisos de administrador la rechazaría.
+        /// </summary>
+        internal const string TempAccess = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x120080;;;BU)";
         private static readonly object TempSync = new object();
         private static bool swept;
 
@@ -244,7 +251,7 @@ namespace TweakLedger.Core
                         if (!Directory.Exists(dir))
                         {
                             DirectorySecurity only = new DirectorySecurity();
-                            only.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+                            only.SetSecurityDescriptorSddlForm("O:BAG:BA" + TempAccess);
                             if (adminsOnly) Directory.CreateDirectory(dir, only);
                             else Directory.CreateDirectory(dir);
                         }

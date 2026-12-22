@@ -319,7 +319,10 @@ namespace TweakLedger.Core
             }
         }
 
-        /// <summary>Borra una tarea de la carpeta raíz. Que ya no exista no es un error.</summary>
+        /// <summary>
+        /// Borra una tarea de la carpeta raíz. Que ya no exista no es un error; que no se pueda saber si existe (sin permiso sobre
+        /// ella, el servicio parado...) sí lo es: quien llama cuenta con que, si esto devuelve true, la tarea no está.
+        /// </summary>
         public static bool Delete(string name, out string error)
         {
             error = null;
@@ -327,16 +330,26 @@ namespace TweakLedger.Core
             {
                 object svc = Connect();
                 object folder = Call(svc, "GetFolder", "\\");
-                try { Call(folder, "GetTask", name); }
-                catch { return true; }
+                Call(folder, "GetTask", name);
                 Call(folder, "DeleteTask", name, 0);
                 return true;
             }
             catch (Exception ex)
             {
+                if (IsMissing(ex)) return true;
                 error = (ex.InnerException ?? ex).Message;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// ¿Dice este error que no hay ninguna tarea con ese nombre? Así lo dice el Programador de tareas: «no se encuentra el
+        /// archivo» o «la ruta». Cualquier otro (sin permiso sobre ella, el servicio parado...) no dice si la hay.
+        /// </summary>
+        internal static bool IsMissing(Exception ex)
+        {
+            int code = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).HResult;
+            return code == unchecked((int)0x80070002) || code == unchecked((int)0x80070003);
         }
     }
 

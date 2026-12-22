@@ -136,7 +136,7 @@ namespace TweakLedger
                 TestCleaner(T, root);
                 TestCleanerOddNames(T, root);
                 TestUserRights(T, root);
-                TestChildTemp(T, root);
+                TestChildTemp(T, root, rules);
                 TestInstalledCopy(T, root, rules);
                 TestUnelevated(T, root);
             }
@@ -203,11 +203,33 @@ namespace TweakLedger
                 T.Check("Una variable de entorno cambiada no engaña sobre dónde está Windows", Environment.SystemDirectory.StartsWith(now + "\\", StringComparison.OrdinalIgnoreCase), now);
             }
             finally { Environment.SetEnvironmentVariable(drive, was); }
-            // Quien abre el programa puede pasarle la misma variable dos veces, con otras mayúsculas: al arrancar se deja una.
-            HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool repeated = false;
-            foreach (System.Collections.DictionaryEntry variable in Environment.GetEnvironmentVariables()) repeated |= !names.Add((string)variable.Key);
-            T.Check("Ninguna variable de entorno queda repetida con otras mayúsculas (con una así no se abriría ningún programa)", !repeated, names.Count + " variables");
+            // Quien abre el programa puede pasarle la misma variable varias veces, y con ella otro valor para las que dicen dónde está
+            // Windows. Primero sobre una lista inventada, sin tocar nada.
+            string made = string.Join("|", OwnExe.Clean(new[] { @"=C:=C:\x", @"windir=C:\otro", "Path=a", "PATH=b", "SYSTEMDRIVE=Q:", "ab1=1", "ab=2", "ab=3", "suelta",
+                                                                 @"SystemRoot=C:\otro", "systemdrive=R:" }, windows).ToArray());
+            T.Check("Variables de entorno: de las repetidas queda la primera, y las que dicen dónde está Windows, con su valor de verdad",
+                made == @"=C:=C:\x|ab=2|ab1=1|Path=a|SystemDrive=" + windows.Substring(0, 2) + "|SystemRoot=" + windows + "|windir=" + windows, made);
+            // Y de verdad, en este proceso: las repetidas se ponen detrás de las suyas, donde Windows no las usa mientras estén las
+            // de delante, y se arregla como al arrancar. Al terminar las variables quedan como estaban.
+            const string twice = "TweakLedger_Autoprueba_Repetida";
+            List<string> mine = OwnExe.Variables(), planted = new List<string>(mine);
+            planted.AddRange(new[] { "SYSTEMDRIVE=Q:", @"systemroot=C:\tweakledger-autoprueba", @"WinDir=C:\tweakledger-autoprueba", twice + "=1", twice.ToUpperInvariant() + "=2", twice + "=3" });
+            bool put = OwnExe.SetVariables(planted), single = true, opens;
+            string now2;
+            try
+            {
+                OwnExe.FixVariables();
+                HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string variable in OwnExe.Variables()) single &= names.Add(OwnExe.NameOf(variable) ?? "");
+                now2 = Environment.GetEnvironmentVariable("SystemDrive") + " " + Environment.GetEnvironmentVariable("SystemRoot") + " " + Environment.GetEnvironmentVariable("windir") + " " +
+                       Environment.GetEnvironmentVariable(twice);
+                opens = Shell.Run(Shell.Sys("cmd.exe"), "/c ver", 15000).Ok;
+            }
+            finally { OwnExe.SetVariables(mine); }
+            T.Check("Variables de entorno: las que llegan repetidas no engañan sobre dónde está Windows ni impiden abrir programas",
+                put && single && opens && now2 == windows.Substring(0, 2) + " " + windows + " " + windows + " 1",
+                now2 + (single ? "" : ", siguen repetidas") + (opens ? "" : ", no se abre ningún programa"));
+            T.Check("Variables de entorno: después de la prueba quedan como estaban", string.Join("|", OwnExe.Variables().ToArray()) == string.Join("|", mine.ToArray()), null);
         }
 
         private static void TestProtectedFolder(TestLog T, string root, ProtectedFolder rules)
@@ -506,15 +528,43 @@ namespace TweakLedger
             // Lo que pasaría si otro programa cambiara una subcarpeta por un enlace justo después de mirarla: al abrirla se ve que ya
             // es un enlace y no se entra. Y aunque se entrara: desde un enlace abierto no se llega a lo que hay al otro lado.
             rep = new CleanReport();
+            string why;
             using (SafeFile held = SafeFile.Hold(dir))
-            using (SafeFile swapped = held.ChildFolder("enlace"))
             {
-                T.Check("Limpieza: una subcarpeta cambiada por un enlace se reconoce al abrirla", swapped != null && swapped.IsFolder && swapped.IsLink, null);
-                Cleaner.DeleteFile(swapped, "importante.txt", held, TimeSpan.FromHours(24), rep);
-                string why;
+                // Sin nada más abierto dentro: con algo abierto, Windows tampoco dejaría renombrarla y no se sabría por qué.
                 T.Check("Limpieza: mientras trabaja nadie puede cambiar la carpeta por otra", Fails(() => Directory.Move(dir, dir + "2"), out why), why);
+                using (SafeFile swapped = held.ChildFolder("enlace"))
+                {
+                    T.Check("Limpieza: una subcarpeta cambiada por un enlace se reconoce al abrirla", swapped != null && swapped.IsFolder && swapped.IsLink, null);
+                    Cleaner.DeleteFile(swapped, "importante.txt", held, TimeSpan.FromHours(24), rep);
+                }
             }
-            T.Check("Limpieza: no borra nada de fuera aunque cambien una subcarpeta a mitad", File.Exists(important) && rep.Deleted == 0, rep.Skipped + " omitidos");
+            // Lo que cuenta es que lo de fuera sigue ahí. Que el intento salga como omitido depende de cómo responda el sistema de
+            // archivos al abrir desde un enlace: con un error o con que ahí no hay nada.
+            T.Check("Limpieza: no borra nada de fuera aunque cambien una subcarpeta por un enlace a mitad", File.Exists(important) && rep.Deleted == 0,
+                rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
+
+            // Y lo que pasaría si, con una subcarpeta ya abierta, otro programa la sacara de la carpeta que se limpia: la carpeta
+            // abierta es la misma, pero lo que hay en ella ya no está dentro y no se toca, se llegue a ello por donde se llegue.
+            string leaving = NewFolder(dir, "se va"), gone = Path.Combine(outside, "se fue");
+            OldFile(Path.Combine(leaving, "viejo.tmp"));
+            NewFolder(leaving, "vacía");
+            OldFile(Path.Combine(leaving, "llena", "otro viejo.tmp"));
+            rep = new CleanReport();
+            bool inside, after;
+            using (SafeFile held = SafeFile.Hold(dir))
+            using (SafeFile sub = held.ChildFolder("se va"))
+            {
+                inside = sub.IsInside(held);
+                Directory.Move(leaving, gone);
+                using (SafeFile again = SafeFile.Folder(gone)) after = again.IsInside(held);
+                Cleaner.DeleteFile(sub, "viejo.tmp", held, TimeSpan.Zero, rep);
+                foreach (SafeFile.Entry item in sub.Children()) Cleaner.DeleteItem(sub, item, held, rep, 0);
+                Cleaner.RemoveEmptyDirs(sub, held, TimeSpan.Zero, 0);
+            }
+            T.Check("Limpieza: de una subcarpeta que sacan de ahí con ella ya abierta no se borra nada",
+                inside && !after && rep.Deleted == 0 && rep.Skipped == 4 && File.Exists(Path.Combine(gone, "viejo.tmp")) && Directory.Exists(Path.Combine(gone, "vacía")) &&
+                File.Exists(Path.Combine(gone, "llena", "otro viejo.tmp")), rep.Deleted + " borrados, " + rep.Skipped + " omitidos");
 
             // Una carpeta de Windows se limpia como administrador: solo si está en su sitio.
             string fake = Path.Combine(root, "sistema");
@@ -702,8 +752,10 @@ namespace TweakLedger
                 other.Join();
                 return null;
             });
-            T.Check("Permisos del usuario: en un hilo abierto entretanto también vuelven los del programa",
-                failure == null && asAdmin == admin && level == TokenImpersonationLevel.None && back, failure ?? (inherited ? "el hilo heredó los permisos del usuario" : "el hilo no los heredó"));
+            if (failure == null && !inherited) T.Info("Permisos del usuario: aquí .NET no pasa los del usuario a un hilo nuevo; no hay nada que devolver en él");
+            else
+                T.Check("Permisos del usuario: en un hilo abierto entretanto, que los hereda, también vuelven los del programa",
+                    failure == null && asAdmin == admin && level == TokenImpersonationLevel.None && back, failure);
             string why;
             bool threw = Fails(() => UserRights.Limited<object>(() => { throw new IOException("a propósito"); }), out why);
             using (WindowsIdentity id = WindowsIdentity.GetCurrent())
@@ -711,13 +763,48 @@ namespace TweakLedger
         }
 
         /// <summary>La carpeta temporal de los programas que se abren con permisos de administrador: la propia o ninguna.</summary>
-        private static void TestChildTemp(TestLog T, string root)
+        private static void TestChildTemp(TestLog T, string root, ProtectedFolder rules)
         {
             string file = Path.Combine(root, "no es una carpeta"), own = Path.Combine(root, "temporal propia"), why, why2;
             WriteText(file, "x");
             bool closed = Fails(() => Shell.OwnTemp(null, false), out why) & Fails(() => Shell.OwnTemp(Path.Combine(file, "temp"), false), out why2);
             T.Check("Sin carpeta temporal propia no se abre ningún programa: no se recurre a la de Windows ni a la de la cuenta", closed, why2 ?? why);
             T.Check("La carpeta temporal propia se crea cuando hace falta", Shell.OwnTemp(own, false) == own && Directory.Exists(own), null);
+
+            // La de verdad, en la que solo entran los administradores, dentro de una carpeta de datos de la prueba. Sin permisos de
+            // administrador no se puede poner de dueño a ese grupo: se crea con los mismos permisos, y a su dueña, que es esta
+            // cuenta, se le quitan los que tendría por serlo. Solo se le deja lo que hace falta para quitarla al final (0x100080),
+            // que no permite ver sus permisos ni lo que hay dentro. Se mira como la ve una cuenta normal.
+            string data = Path.Combine(root, "datos con temporal"), temp = Path.Combine(data, "temp"), seen = null;
+            rules.Create(data);
+            bool looks = false, enters = true, writes = true;
+            try
+            {
+                if (Elevation.IsAdmin()) Shell.OwnTemp(temp, true);
+                else
+                {
+                    DirectorySecurity same = new DirectorySecurity();
+                    same.SetSecurityDescriptorSddlForm(Shell.TempAccess + "(A;;0x100080;;;OW)");
+                    Directory.CreateDirectory(temp, same);
+                }
+                UserRights.Limited<object>(() =>
+                {
+                    string no;
+                    looks = !Fails(() => { using (SafeFile f = SafeFile.Look(temp)) f.Permissions(); }, out no);
+                    enters = !Fails(() => Directory.GetFileSystemEntries(temp), out no);
+                    writes = !Fails(() => File.WriteAllText(Path.Combine(temp, "x.txt"), "x"), out no);
+                    seen = rules.WhyNot(data, "files", "logs");
+                    return null;
+                });
+            }
+            finally
+            {
+                // Vacía. Wipe no podría mirar dentro: se quita aquí, también si algo de lo anterior falló.
+                if (Directory.Exists(temp)) Directory.Delete(temp);
+            }
+            T.Check("En la carpeta temporal propia solo entran los administradores: una cuenta normal ve qué es y qué permisos tiene, y nada más", looks && !enters && !writes,
+                (looks ? "" : "no ve sus permisos ") + (enters ? "ve lo que hay dentro " : "") + (writes ? "escribe en ella" : ""));
+            T.Check("Con esa carpeta dentro, la de datos sigue siendo de fiar para quien abre TweakLedger sin permisos de administrador", seen == null, seen);
         }
 
         private static void TestInstalledCopy(TestLog T, string root, ProtectedFolder rules)

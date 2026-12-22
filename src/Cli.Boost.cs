@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using TweakLedger.Core;
 using TweakLedger.Tweaks;
@@ -153,6 +155,11 @@ namespace TweakLedger
             else
                 T.Check("Tarea de inicio: la de TweakLedger es la de una cuenta de administrador que pide el nivel más alto de permisos",
                     BoostAuto.IsOwn(true, BoostAuto.TaskXml(odd, adminSid)) && !BoostAuto.IsOwn(false, BoostAuto.TaskXml(odd, adminSid)) && !BoostAuto.IsOwn(null, BoostAuto.TaskXml(odd, adminSid)), null);
+            // Quien registra una tarea escribe lo que quiera en sus demás datos, y el Programador de tareas se lo guarda: aquí, la
+            // cuenta de un administrador dentro del identificador que va delante de la cuenta de verdad, tal como él lo devuelve.
+            string forged = BoostAuto.TaskXml(odd, nobody).Replace("<Principal id=\"Author\">", "<Principal id=\"&lt;UserId>" + (adminSid ?? sid) + "&lt;/UserId>\">");
+            T.Check("Tarea de inicio: la cuenta es la de la tarea, no la que lleve escrita otro de sus datos",
+                forged.Contains("&lt;UserId>") && BoostAuto.UserOf(forged) == nobody && !BoostAuto.IsOwn(true, forged), null);
             string err, err2;
             T.Check("Tarea de inicio: el Programador de tareas acepta la definición (sin registrarla)", Tasks.ValidateXml(xml, out err), err);
             bool rejected = !Tasks.ValidateXml(xml.Replace("<LogonType>InteractiveToken</LogonType>", "<LogonType>NoExiste</LogonType>"), out err2);
@@ -172,6 +179,24 @@ namespace TweakLedger
             }
             T.Check("Tarea de inicio: la comprobación no dejó ninguna tarea", !left, null);
             T.Check("Tarea de inicio: de una que no existe no se dice que sea de TweakLedger", Tasks.AsksHighest(@"\TweakLedger-autoprueba-no-existe") == null, null);
+            // Quitar una tarea: que no exista no es un error; cualquier otro fallo sí, y no se toma por «no existe». Ninguna de las
+            // dos llamadas de verdad llega a borrar nada: la primera tarea no existe y el nombre vacío no es el de ninguna.
+            T.Check("Tarea de inicio: solo «no se encuentra» quiere decir que no hay tarea; otro error no dice si la hay",
+                Tasks.IsMissing(new FileNotFoundException()) && Tasks.IsMissing(new TargetInvocationException(new DirectoryNotFoundException())) &&
+                !Tasks.IsMissing(new UnauthorizedAccessException()) && !Tasks.IsMissing(new ArgumentException()) &&
+                !Tasks.IsMissing(new TargetInvocationException(new COMException("el servicio no está en marcha", unchecked((int)0x80041315)))), null);
+            string gone, bad;
+            T.Check("Tarea de inicio: quitar una que no existe no es un error", Tasks.Delete("TweakLedger-autoprueba-no-existe", out gone) && gone == null, gone);
+            T.Check("Tarea de inicio: si el Programador de tareas falla por otra cosa, no se da por quitada", !Tasks.Delete("", out bad) && !string.IsNullOrEmpty(bad), bad);
+            // La que se deja como está es solo la de TweakLedger, habilitada, que ya abre su copia protegida para esa cuenta: ni la de
+            // otro, ni la deshabilitada, ni la de otra cuenta, ni la que dejó una versión anterior, que abría el programa donde estuviera.
+            string current = BoostAuto.TaskXml(InstalledCopy.Real.Exe, sid);
+            T.Check("Tarea de inicio: solo se deja como está la de TweakLedger, habilitada, que ya abre su copia protegida para esa cuenta",
+                BoostAuto.IsCurrent(true, true, current, sid) && !BoostAuto.IsCurrent(false, true, current, sid) &&
+                !BoostAuto.IsCurrent(true, false, current, sid) && !BoostAuto.IsCurrent(true, null, current, sid) &&
+                !BoostAuto.IsCurrent(true, true, xml, sid) && !BoostAuto.IsCurrent(true, true, null, sid) &&
+                !BoostAuto.IsCurrent(true, true, current, nobody) && !BoostAuto.IsCurrent(true, true, current, null) &&
+                !BoostAuto.IsCurrent(true, true, current.Replace(BoostAuto.TrayArg, "--otra-cosa"), sid), null);
 
             Tweak auto = BoostAuto.AutostartTweak();
             TweakState st = auto.SafeCheck();

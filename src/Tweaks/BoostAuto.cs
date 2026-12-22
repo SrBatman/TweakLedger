@@ -382,15 +382,27 @@ namespace TweakLedger.Tweaks
                            .Replace("{ARG}", TrayArg);
         }
 
-        private static string Between(string text, string open, string close)
+        /// <summary>
+        /// Lo que hay entre dos marcas de la definición de una tarea, tal como está escrito. El Programador de tareas la devuelve
+        /// siempre con la misma forma, sin comentarios y con los «&lt;» del texto y de los atributos escritos como «&amp;lt;», así
+        /// que hasta la cuenta una marca es una marca de verdad. Descodificado ya no: lo que llevara dentro un atributo pasaría
+        /// por una. Por eso solo se descodifica el valor final.
+        /// </summary>
+        private static string Raw(string text, string open, string close)
         {
             if (text == null) return null;
             int a = text.IndexOf(open, StringComparison.OrdinalIgnoreCase);
             if (a < 0) return null;
             a += open.Length;
             int b = text.IndexOf(close, a, StringComparison.OrdinalIgnoreCase);
-            if (b < 0) return null;
-            return text.Substring(a, b - a).Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&apos;", "'").Replace("&amp;", "&");
+            return b < 0 ? null : text.Substring(a, b - a);
+        }
+
+        /// <summary>El valor que hay entre dos marcas, ya descodificado.</summary>
+        private static string Between(string text, string open, string close)
+        {
+            string raw = Raw(text, open, close);
+            return raw == null ? null : raw.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&apos;", "'").Replace("&amp;", "&");
         }
 
         /// <summary>Programa que abre una tarea ya registrada (su XML), sin comillas. null si no tiene acción de programa.</summary>
@@ -408,10 +420,15 @@ namespace TweakLedger.Tweaks
         /// <summary>Cuenta con la que corre una tarea ya registrada (su identificador de seguridad), o null.</summary>
         public static string UserOf(string taskXml)
         {
-            string user = Between(Between(taskXml, "<Principals>", "</Principals>"), "<UserId>", "</UserId>");
+            // El identificador que lleva delante (Principal id="...") es texto libre: puede decir lo que quiera quien registró la tarea.
+            string user = Between(Raw(taskXml, "<Principals>", "</Principals>"), "<UserId>", "</UserId>");
             return user != null && user.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase) ? user : null;
         }
 
+        /// <summary>
+        /// ¿Abre la copia protegida? Solo dice algo de una tarea propia (IsOwn): los datos libres de una tarea (Data) se devuelven
+        /// tal cual y van antes que su programa, así que quien registre otra puede llevar escrito ahí el que quiera.
+        /// </summary>
         private static bool OpensCopy(string taskXml)
         {
             return string.Equals(CommandOf(taskXml), InstalledCopy.Real.Exe, StringComparison.OrdinalIgnoreCase) &&
@@ -429,6 +446,18 @@ namespace TweakLedger.Tweaks
         internal static bool IsOwn(bool? asksHighest, string taskXml)
         {
             return asksHighest == true && Elevation.IsAdministrator(UserOf(taskXml));
+        }
+
+        /// <summary>
+        /// ¿Está ya la tarea como la dejaría esta versión? Lo está la de TweakLedger, habilitada, que abre su copia protegida para
+        /// esa cuenta: las versiones anteriores abrían el programa donde estuviera. Esa no se toca (ver PutAutostart). Si una
+        /// versión cambia algo más de la definición, aquí tiene que notarse.
+        /// </summary>
+        /// <param name="own">Lo que dice IsOwn de esa tarea.</param>
+        /// <param name="enabled">Lo que dice Tasks.IsEnabled de esa tarea.</param>
+        internal static bool IsCurrent(bool own, bool? enabled, string taskXml, string userSid)
+        {
+            return own && enabled == true && OpensCopy(taskXml) && string.Equals(UserOf(taskXml), userSid, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Nombre de la tarea de inicio que hizo TweakLedger, con el de hoy o con el de cuando se llamaba FrameForge; null si no hay.</summary>
@@ -475,36 +504,64 @@ namespace TweakLedger.Tweaks
                 Ctx ctx = new Ctx(TweakId);
                 ctx.Log("El inicio con Windows se pone al día");
                 PutAutostart(ctx, user);
+                if (ctx.Warnings.Count > 0) RefreshTrouble = ctx.Warnings;
             }
-            catch (Exception ex) { Logger.Warn("No se pudo poner al día el inicio con Windows: {0}", ex.Message); }
+            catch (Exception ex)
+            {
+                Logger.Warn("No se pudo poner al día el inicio con Windows: {0}", ex.Message);
+                RefreshTrouble = new List<string> { ex.Message };
+            }
         }
+
+        /// <summary>
+        /// Lo que no salió bien en este arranque al poner al día el inicio con Windows, para que la ventana lo cuente: nadie ha
+        /// pedido nada, y sin decirlo el usuario se enteraría el día que TweakLedger no se abriera. null si no falló nada.
+        /// </summary>
+        public static List<string> RefreshTrouble { get; private set; }
 
         private static void PutAutostart(Ctx ctx, string userSid)
         {
             if (userSid == null) using (WindowsIdentity me = WindowsIdentity.GetCurrent()) userSid = me.User.Value;
             InstalledCopy copy = InstalledCopy.Real;
-            bool hadTask = OwnTask() == TaskName, hadCopy = File.Exists(copy.Exe), hadEntries = Backup.HasEntries(TweakId);
+            string old = Tasks.Xml(@"\" + TaskName);
+            bool hadTask = IsOwn(Tasks.AsksHighest(@"\" + TaskName), old), hadCopy = File.Exists(copy.Exe), hadEntries = Backup.HasEntries(TweakId);
             // Se anota antes de hacerlo. La copia va primero porque se revierte en orden inverso: antes la tarea y después lo que abre.
             if (!hadCopy) ctx.Record(CopyKind, null, copy.Exe, false, null, null);
             ctx.Record(TaskKind, null, TaskName, false, null, null);
-            string err = null;
+            string err = null, what = "guardar la copia que abre";
             try
             {
                 if (copy.Update()) ctx.Log("Copia de TweakLedger {0} guardada en {1}", AppInfo.Version, copy.Exe);
             }
             catch (IOException ex) { err = ex.Message; }
             catch (UnauthorizedAccessException ex) { err = ex.Message; }
-            // Lo que haya con ese nombre se quita y la tarea se crea de nuevo, también cuando es la de TweakLedger: así la que queda la
-            // ha registrado entera este programa y no conserva nada de la anterior, tampoco los permisos sobre ella de quien la creó.
-            // Si otro programa pone una entre medias, el registro falla en vez de quedarse con la suya.
-            bool removed = err == null && Tasks.Delete(TaskName, out err);
-            if (removed && Tasks.Create(TaskName, TaskXml(copy.Exe, userSid), out err))
+            // La tarea de TweakLedger que ya abre esa copia para esta cuenta, y está habilitada, se deja como está: no hay nada que
+            // cambiarle, y así no deja de abrirse con Windows porque algo falle al rehacerla. Cualquier otra cosa con ese nombre se
+            // quita y la tarea se crea de nuevo, también la de una versión anterior, que cambiaba la que hubiera: cambiada seguiría
+            // siendo la misma tarea, con los permisos que tuviera sobre ella quien la creó. Si otro programa pone una entre medias,
+            // el registro falla en vez de quedarse con la suya.
+            bool keep = IsCurrent(hadTask, Tasks.IsEnabled(@"\" + TaskName), old, userSid), removed = false, put = false;
+            if (err == null)
             {
-                ctx.Log("Tarea '{0}' {1}: abre {2} {3} al iniciar sesión", TaskName, hadTask ? "actualizada" : "creada", copy.Exe, TrayArg);
+                if (keep) put = true;
+                else
+                {
+                    what = "quitar la que había para crear de nuevo";
+                    removed = Tasks.Delete(TaskName, out err);
+                    if (removed)
+                    {
+                        what = "crear";
+                        put = Tasks.Create(TaskName, TaskXml(copy.Exe, userSid), out err);
+                    }
+                }
+            }
+            if (put)
+            {
+                ctx.Log("Tarea '{0}' {1}: abre {2} {3} al iniciar sesión", TaskName, keep ? "sin cambios" : hadTask ? "creada de nuevo" : "creada", copy.Exe, TrayArg);
                 if (!Tasks.Delete(LegacyTaskName, out err)) ctx.Warn("No se pudo quitar la tarea anterior '{0}': {1}", LegacyTaskName, err);
                 return;
             }
-            ctx.Warn("No se pudo crear la tarea de inicio: {0}", err);
+            ctx.Warn("No se pudo {0} la tarea de inicio: {1}", what, err);
             if (hadTask)
             {
                 if (removed) ctx.Warn("La que había ya se había quitado para crearla de nuevo: TweakLedger no se abrirá con Windows hasta activarlo otra vez en Game Boost");

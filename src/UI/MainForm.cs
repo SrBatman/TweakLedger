@@ -131,7 +131,8 @@ namespace TweakLedger.UI
                 StopUninstallWatch();
                 DisposeTray();
             };
-            Shown += (s, e) => { StartAnalysis(); TellLegacyData(); };
+            // El aviso de los datos de antes va el último: si hay los dos, es el que se queda a la vista, con lo del otro dentro.
+            Shown += (s, e) => { StartAnalysis(); TellAutostart(); TellLegacyData(); };
             SyncAutoBoost();
             StartEquipWatch();
         }
@@ -263,6 +264,24 @@ namespace TweakLedger.UI
 
         internal void ToastMsg(string text) { ToastMsg(text, null, null); }
 
+        /// <summary>Lo que hay que contar si al arrancar no se pudo poner al día el inicio con Windows (ver BoostAuto.RefreshAutostart). Vacía si se pudo.</summary>
+        private static List<string[]> AutostartTrouble()
+        {
+            List<string[]> lines = new List<string[]>();
+            if (BoostAuto.RefreshTrouble == null) return lines;
+            foreach (string what in BoostAuto.RefreshTrouble) lines.Add(new[] { "warn", BoostAuto.AutostartTitle, what });
+            lines.Add(new[] { "info", "Qué puedes hacer", "Mira en la página Game Boost si «" + BoostAuto.AutostartTitle + "» sigue marcado y, si no, márcalo de nuevo." });
+            return lines;
+        }
+
+        private void TellAutostart()
+        {
+            List<string[]> lines = AutostartTrouble();
+            if (Ui.Static || lines.Count == 0) return;
+            SetDetails("Inicio con Windows", lines);
+            ShowResult(Tone.Warning, "El inicio con Windows no se pudo poner al día", true, false);
+        }
+
         /// <summary>Cuenta qué pasó al arrancar con los datos de cuando el programa se llamaba FrameForge (ver LegacyData).</summary>
         private void TellLegacyData()
         {
@@ -276,6 +295,7 @@ namespace TweakLedger.UI
             }
             List<string[]> lines = new List<string[]>();
             foreach (string[] w in warnings) lines.Add(new[] { "warn", w[0], w[1] });
+            lines.AddRange(AutostartTrouble());     // este aviso ocupa el sitio del otro: si lo había, se cuenta también aquí
             SetDetails("Tus datos de antes", lines);
             ShowResult(Tone.Warning, warnings[0][0], true, false);
         }

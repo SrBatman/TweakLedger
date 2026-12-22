@@ -255,7 +255,7 @@ namespace TweakLedger.Tweaks
         }
 
         /// <summary>Borra subcarpetas vacias que tambien sean antiguas (no las que una app acaba de crear).</summary>
-        private static void RemoveEmptyDirs(SafeFile dir, SafeFile root, TimeSpan minAge, int depth)
+        internal static void RemoveEmptyDirs(SafeFile dir, SafeFile root, TimeSpan minAge, int depth)
         {
             if (depth > 64) return;
             List<SafeFile.Entry> entries;
@@ -374,7 +374,7 @@ namespace TweakLedger.Tweaks
         /// Borra un archivo, o una carpeta con todo lo que tiene. En un enlace no se entra: se borra el enlace y no aquello a lo
         /// que lleva. Como en DeleteFile, solo se borra lo que está de verdad dentro de esa carpeta.
         /// </summary>
-        private static void DeleteItem(SafeFile parent, SafeFile.Entry item, SafeFile root, CleanReport rep, int depth)
+        internal static void DeleteItem(SafeFile parent, SafeFile.Entry item, SafeFile root, CleanReport rep, int depth)
         {
             if (!item.IsFolder)
             {
