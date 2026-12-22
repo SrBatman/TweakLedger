@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.0
+
+- **TweakLedger in six languages**: English, Spanish, French, German, Simplified Chinese and Japanese. It opens in the language of Windows (in English if it is another one), and it is changed with the globe at the bottom of the sidebar or in **Preferences**, on the spot and without closing anything. Until now it was only in Spanish.
+  - Everything is in the chosen language: the window, the notices, the menu next to the clock and the reports. The technical log and the self-test are always in Spanish, so that they can be compared between PCs.
+  - The language changes nothing else: what you applied in one can be reverted in another, and the data of earlier versions is still valid.
+  - No native speaker has reviewed the translations yet. Each one is a text file in `src\Lang`: CONTRIBUTING explains how to correct them and how to add a language.
+- Texts that did not fit are no longer cut: notices, results and the rows that cannot be opened take two lines, and the Game Boost options go one below the other in a narrow window.
+- `--lang`: the reports and the screenshots can be asked for in a language other than the chosen one (`--lang en`).
+- The self-test gains 25 checks: how the texts are put together, and that no language lacks any or loses a figure.
+
 ## 3.4.1
 
 Security release. It protects what TweakLedger does with administrator rights from other accounts and other programs on the same PC. If you built 3.4.0, replace it with this one.
