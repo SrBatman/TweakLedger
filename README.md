@@ -1,450 +1,452 @@
 # TweakLedger
 
-Optimizador de Windows para jugar, de código abierto. Analiza tu PC, aplica ajustes reversibles con respaldo automático y te dice con honestidad cuáles sirven y cuáles son un mito.
+An open-source Windows optimizer for gaming, for Windows 10 and 11. It analyzes your PC, applies reversible tweaks with an automatic backup, adapts them to your hardware and driver version, and tells you honestly which ones help and which ones are a myth.
 
-*English: TweakLedger is an open-source Windows gaming optimizer (Windows 10 and 11). Every change is journaled and reversible, tweaks adapt to your hardware and driver version, and popular myths are deliberately left out. The interface is in Spanish.*
+**The program itself is in Spanish**: its interface, its reports and its messages. This documentation is in English and gives on-screen names exactly as the program shows them, with their meaning in English alongside.
+
+*Español: el programa está en español; solo esta documentación está en inglés.*
 
 ---
 
-## Qué hace
+## What it does
 
-- **Inicio**: diagnóstico del equipo y lo que conviene hacer a mano (BIOS, drivers, periféricos).
-- **Game Boost**: mientras juegas, cierra o limita las apps de fondo que elijas y devuelve todo al terminar. Puede activarse solo al abrir un juego y desactivarse al cerrarlo.
-- **Medir**: mide los FPS reales del juego (media y mínimos) y compara cada medición con la anterior, para saber con datos si un cambio ayudó.
-- **Optimizar**: ajustes de energía, gráficos, mouse y teclado, red, interfaz de Windows y segundo plano, en tres niveles: Recomendados, Opcionales y Experimentales. Nada cambia hasta que revisas y confirmas.
-- **Juegos**: tu biblioteca, con una tarjeta por juego instalado. Al entrar en un juego ves lo que tiene puesto ahora, sus ajustes competitivos, su perfil de NVIDIA y lo que conviene poner en su menú; desde su menú (⋯) puedes abrir su carpeta o desinstalarlo. Conoce Fortnite, Valorant, Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege, Rust y Marvel Rivals.
-- **Equipo**: lo que tu hardware puede dar y no está dando (memoria mal repartida, perfil de memoria apagado, Resizable BAR), con la guía de BIOS de tu marca, la salud de los discos y la temperatura de la gráfica. Solo lee: no cambia nada.
-- **Limpieza**: archivos temporales, volcados, cachés y mantenimiento del disco.
-- **Arranque**: programas y servicios que se inician con Windows. Los servicios también se pueden detener o iniciar en el momento.
-- **Apps**: quita apps preinstaladas y decide cuánto trabaja Office en segundo plano.
-- **Herramientas**: servidor DNS, reparación de archivos de Windows, restablecer la red y accesos a los paneles clásicos.
-- **Preferencias**: comodidad de Windows (extensiones de archivo, tema oscuro, barra de tareas...).
-- **Historial**: cada cambio queda guardado y se revierte con un clic, uno a uno o todos a la vez.
+- **Inicio** (Home): a diagnosis of your PC and what is worth doing by hand (BIOS, drivers, peripherals).
+- **Game Boost**: while you play, it closes or limits the background apps you choose and puts everything back when you finish. It can turn itself on when a game opens and off when it closes.
+- **Medir** (Measure): measures the game's real FPS (average and lows) and compares each measurement with the previous one, so you know from data whether a change helped.
+- **Optimizar** (Optimize): tweaks for power, graphics, mouse and keyboard, network, the Windows interface and background activity, in three levels: Recomendados (Recommended), Opcionales (Optional) and Experimentales (Experimental). Nothing changes until you review and confirm.
+- **Juegos** (Games): your library, with one card per installed game. Opening a game's card shows what the game has set right now, its competitive settings, its NVIDIA profile and what is worth setting in the game's own menu; from the card's menu (⋯) you can open the game's folder or uninstall it. It knows Fortnite, Valorant, Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege, Rust and Marvel Rivals.
+- **Equipo** (Hardware): what your hardware can deliver and is not delivering (memory badly split between channels, memory profile turned off, Resizable BAR), with the BIOS guide for your brand, disk health and GPU temperature. It only reads: it changes nothing.
+- **Limpieza** (Cleanup): temporary files, dumps, caches and disk maintenance.
+- **Arranque** (Startup): programs and services that start with Windows. Services can also be stopped or started on the spot.
+- **Apps**: removes preinstalled apps and lets you decide how much Office works in the background.
+- **Herramientas** (Tools): DNS server, Windows file repair, network reset and shortcuts to the classic control panels.
+- **Preferencias** (Preferences): Windows comfort settings (file extensions, dark theme, taskbar...).
+- **Historial** (History): every change is saved and can be reverted with one click, one by one or all at once.
 
-## Requisitos
+## Requirements
 
-- Windows 10 (versión 1903 o posterior) o Windows 11, de 64 bits.
-- .NET Framework 4.8, que ya viene con esas versiones de Windows. No hay nada que instalar.
-- Permisos de administrador.
+- Windows 10 (version 1903 or later) or Windows 11, 64-bit.
+- .NET Framework 4.8, which already ships with those versions of Windows. There is nothing to install.
+- Administrator rights.
 
-## Descargar o compilar
+## Download or build
 
-- **Descargar**: baja `TweakLedger.exe` de la sección Releases, guárdalo en una carpeta solo para él, dentro de tu carpeta de usuario, y ábrelo desde ahí. Mejor que no sea Descargas: TweakLedger corre como administrador, y conviene que a su lado no haya archivos de otros programas. En otro sitio, como otro disco o una carpeta compartida, las demás cuentas del equipo podrían cambiarlo o dejarle archivos al lado.
-- **Compilar**: ejecuta `build.bat`. Usa el compilador de C# que trae Windows y genera `bin\TweakLedger.exe`.
+- **Download**: get `TweakLedger.exe` from the Releases section, save it in a folder of its own inside your user folder, and open it from there. Preferably not Downloads: TweakLedger runs as administrator, and it is better to have no files from other programs next to it. Anywhere else, such as another drive or a shared folder, the other accounts on the PC could change it or leave files beside it.
+- **Build**: run `build.bat`. It uses the C# compiler that ships with Windows and produces `bin\TweakLedger.exe`.
 
-TweakLedger todavía no se publica con firma digital, así que Windows puede avisar antes de abrirlo o negarse a hacerlo. Qué significa y qué puedes hacer está en [Si Windows lo bloquea](#si-windows-lo-bloquea).
+TweakLedger is not yet published with a digital signature, so Windows may warn before opening it or refuse to open it. What that means and what you can do is in [If Windows blocks it](#if-windows-blocks-it).
 
-### Si vienes de FrameForge
+### If you are coming from FrameForge
 
-TweakLedger es el nombre nuevo de FrameForge, que se llamó así hasta la versión 3.3.1. La primera vez que lo abres trae tus datos de `C:\ProgramData\FrameForge` a su propia carpeta: lo que tenías aplicado aparece en **Historial** y se revierte desde aquí.
+TweakLedger is the new name of FrameForge, which was called that up to version 3.3.1. The first time you open it, it brings your data from `C:\ProgramData\FrameForge` into its own folder: what you had applied shows up in **Historial** and can be reverted from here.
 
-- Cierra antes FrameForge, también si está junto al reloj.
-- Desde entonces usa solo `TweakLedger.exe` y borra el ejecutable antiguo. Los datos se traen una sola vez: si aplicas algo más con FrameForge, se queda en su Historial y TweakLedger te avisa.
-- Si tenías marcado que se abriera con Windows, TweakLedger cambia esa tarea por la suya.
-- Solo se traen los cambios que TweakLedger sabe hacer. Si alguno no se trae, te dice cuántos, y el motivo queda en la página Registro.
-- La carpeta antigua se queda como estaba. Bórrala cuando compruebes que tu Historial está completo.
+- Close FrameForge first, also if it is sitting next to the clock (the notification area).
+- From then on use only `TweakLedger.exe` and delete the old executable. The data is brought over only once: if you apply anything else with FrameForge, it stays in FrameForge's own Historial and TweakLedger warns you.
+- If you had it set to open with Windows, TweakLedger replaces that task with its own.
+- Only the changes TweakLedger knows how to make are brought over. If any are left out, it tells you how many, and the reason is recorded in the log: the **Registro técnico** (technical log) tab of **Historial**.
+- The old folder is left as it was. Delete it once you have checked that your Historial is complete.
 
-## Cómo usarlo
+## How to use it
 
-1. Abre `TweakLedger.exe`. Windows pedirá permisos de administrador; son necesarios.
-2. **Inicio**: lee el estado de tu PC y lo que conviene hacer a mano.
-3. **Optimizar**: pulsa **Aplicar recomendados**, o activa los interruptores uno a uno y pulsa **Revisar y aplicar**.
-   - En la revisión puedes crear un **punto de restauración de Windows**; viene marcado cuando son muchos cambios o alguno necesita reinicio.
-   - Despliega cualquier fila para leer qué hace exactamente, su riesgo y su impacto.
-4. **Juegos**: pulsa la carátula de un juego para ver sus ajustes, activa los que quieras y repasa la guía de su menú. Cierra el juego antes de aplicar.
-5. **Equipo**: mira si la memoria, la BIOS, los discos o la temperatura piden algo. Esta página no cambia nada: te dice qué hacer y dónde.
-6. **Limpieza**, **Arranque** y **Apps**: revisa la selección antes de confirmar. Quitar apps y limpiar no se puede deshacer.
-7. **Reinicia** Windows.
-8. Antes de cada sesión de juego, activa **Game Boost** y desactívalo al terminar. O marca **Activarlo solo al abrir un juego** en esa página y deja que lo haga TweakLedger.
+1. Open `TweakLedger.exe`. Windows will ask for administrator rights; they are required.
+2. **Inicio**: read the state of your PC and what is worth doing by hand.
+3. **Optimizar**: press **Aplicar recomendados** (apply the recommended ones), or turn on the switches one by one and press **Revisar y aplicar** (review and apply).
+   - In the review you can create a **Windows restore point**; it comes ticked when there are many changes or one of them needs a restart.
+   - Expand any row to read exactly what it does, its risk and its impact.
+4. **Juegos**: click a game's cover to see its settings, turn on the ones you want and go through its menu guide. Close the game before applying.
+5. **Equipo**: see whether the memory, the BIOS, the disks or the temperature call for anything. This page changes nothing: it tells you what to do and where.
+6. **Limpieza**, **Arranque** and **Apps**: review the selection before confirming. Removing apps and cleaning cannot be undone.
+7. **Restart** Windows.
+8. Before each gaming session, turn on **Game Boost** and turn it off when you finish. Or tick **Activarlo solo al abrir un juego** (turn it on automatically when a game opens) on that page and let TweakLedger do it.
 
-Puedes revertir todo en **Historial**.
+You can revert everything in **Historial**.
 
-## Si Windows lo bloquea
+## If Windows blocks it
 
-TweakLedger **todavía no se publica con firma digital**. La firma es lo que permite a Windows comprobar quién publicó un programa y que nadie lo cambió por el camino. Conseguirla cuesta dinero o exige cumplir los requisitos de un servicio de firma, y el proyecto aún no la tiene. No es un problema de licencias ni un fallo de tu equipo. Sin firma, Windows no sabe de quién es el programa y puede reaccionar de dos maneras:
+TweakLedger **is not yet published with a digital signature**. A signature is what lets Windows check who published a program and that nobody changed it along the way. Getting one costs money or means meeting the requirements of a signing service, and the project does not have one yet. It is not a licensing problem, nor a fault in your PC. Without a signature, Windows does not know whose program it is and can react in two ways:
 
-- **«Windows protegió su PC»** (SmartScreen, en Windows 10 y 11). Es un aviso. Si bajaste TweakLedger de la sección Releases de este proyecto, pulsa **Más información** y después **Ejecutar de todas formas**. Si te llegó por otro camino, no lo abras: bájalo de aquí o compílalo tú.
-- **«El Control inteligente de aplicaciones bloqueó una aplicación que podría no ser segura»** (Windows 11). Es un bloqueo, no un aviso: no trae botón para continuar y, según Microsoft, no se puede hacer una excepción para un solo programa. Mientras TweakLedger no tenga firma, solo quedan dos salidas: esperar a una versión firmada o desactivar esa protección, que es una decisión tuya sobre tu equipo. Desactivarla te deja sin ella frente a cualquier programa, no solo frente a TweakLedger, y no te pedimos que lo hagas por este. Si lo valoras, lee antes las [preguntas frecuentes de Microsoft](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003): explican cómo se desactiva y si tu versión de Windows permite volver a activarla después, algo que antes exigía reinstalar Windows.
+- **"Windows protected your PC"** (SmartScreen, on Windows 10 and 11). It is a warning. If you downloaded TweakLedger from this project's Releases section, click **More info** and then **Run anyway**. If it reached you some other way, do not open it: download it from here or build it yourself.
+- **"Smart App Control blocked an app that may be unsafe"** (Windows 11). It is a block, not a warning: it has no button to continue and, according to Microsoft, no exception can be made for a single program. While TweakLedger is unsigned there are only two ways out: wait for a signed version, or turn that protection off, which is your decision about your own PC. Turning it off leaves you without it against every program, not just TweakLedger, and we are not asking you to do it for this one. If you are considering it, first read [Microsoft's FAQ](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003): it explains how it is turned off and whether your version of Windows lets you turn it back on afterwards, something that used to require reinstalling Windows.
 
-Para ver si una copia está firmada y por quién, abre sus Propiedades y busca la pestaña **Firmas digitales**: si no aparece, no lleva firma. O pregúntalo en PowerShell:
+To see whether a copy is signed and by whom, open its Properties and look for the **Digital Signatures** tab: if it is not there, the file is unsigned. Or ask PowerShell:
 
 ```powershell
 Get-AuthenticodeSignature .\TweakLedger.exe | Format-List Status, SignerCertificate
 ```
 
-Una copia sin firma responde `NotSigned`.
+An unsigned copy answers `NotSigned`.
 
-Compilarlo tú evita el aviso de SmartScreen, que solo aparece con archivos que vienen de Internet. **No está comprobado** que evite el bloqueo del Control inteligente de aplicaciones: ese control examina cada programa al abrirlo, y un ejecutable recién compilado tampoco lleva firma.
+Building it yourself avoids the SmartScreen warning, which only appears for files that come from the Internet. **It has not been verified** that it avoids the Smart App Control block: that control examines every program when it is opened, and a freshly built executable is unsigned too.
 
-Si mantienes una copia del proyecto y quieres publicarla firmada, `build.bat` ya sabe hacerlo: lo explica [CONTRIBUTING.md](CONTRIBUTING.md), en «Firmar una versión».
+If you maintain a copy of the project and want to publish it signed, `build.bat` already knows how: [CONTRIBUTING.md](CONTRIBUTING.md) explains it under "Signing a release".
 
 ---
 
-## Compatibilidad
+## Compatibility
 
-TweakLedger detecta el equipo y solo ofrece lo que aplica. Lo que no aplica aparece plegado como "no disponible en este equipo", con el motivo.
+TweakLedger detects the PC and only offers what applies. What does not apply is shown collapsed as "no disponible en este equipo" (not available on this PC), with the reason.
 
-| | Qué cambia |
+| | What changes |
 |---|---|
-| **Windows 10 y 11** | Cada ajuste indica si depende de la versión. Noticias e intereses es de Windows 10; Widgets, Copilot y algunas preferencias son de Windows 11. |
-| **Portátiles** | El plan de energía deja de ser recomendado y avisa de que gasta batería. No se aconseja cambiar la velocidad de la RAM. Inicio añade consejos propios. |
-| **Procesadores Intel y AMD** | Los consejos de memoria y BIOS se redactan según la plataforma. Game Boost usa el orden de núcleos que declara el propio procesador, así que funciona con núcleos P y E de Intel. |
-| **Gráficas NVIDIA, AMD e Intel** | Los ajustes del driver dependen del fabricante y de la versión instalada (ver la sección siguiente). |
-| **Juegos** | La página Juegos solo muestra los juegos que encuentra instalados, y lo que depende del propio juego (por ejemplo, de la versión de DirectX que usa) dice por qué no está disponible. El resto de TweakLedger sirve para cualquier juego. |
-| **Placas y equipos de marca** | La guía de BIOS usa los menús de la marca detectada: ASUS, MSI, Gigabyte, ASRock, Biostar, HP, Dell, Lenovo o Acer. Si el equipo no dice su marca, la eliges tú o se muestran los pasos generales. |
-| **Discos y sensores** | La salud de los discos y la temperatura de la gráfica se leen por las vías de Windows, sin utilidades del fabricante. Lo que un equipo no publica se dice tal cual («el driver no publica su temperatura»); no se inventa. |
+| **Windows 10 and 11** | Each tweak says whether it depends on the version. News and interests belongs to Windows 10; Widgets, Copilot and some preferences belong to Windows 11. |
+| **Laptops** | The power plan stops being recommended and warns that it uses battery. No advice is given about changing the RAM speed. Inicio adds laptop-specific advice. |
+| **Intel and AMD processors** | The memory and BIOS advice is worded for the platform. Game Boost uses the core order that the processor itself declares, so it works with Intel's P and E cores. |
+| **NVIDIA, AMD and Intel graphics** | Driver tweaks depend on the vendor and on the installed version (see the next section). |
+| **Games** | The Juegos page only shows the games it finds installed, and whatever depends on the game itself (for example, on the DirectX version it uses) says why it is not available. The rest of TweakLedger works for any game. |
+| **Motherboards and brand-name PCs** | The BIOS guide uses the menus of the detected brand: ASUS, MSI, Gigabyte, ASRock, Biostar, HP, Dell, Lenovo or Acer. If the PC does not say its brand, you choose it or the general steps are shown. |
+| **Disks and sensors** | Disk health and GPU temperature are read through Windows, without vendor utilities. What a PC does not report is stated as such ("el driver no publica su temperatura": the driver does not report its temperature); nothing is made up. |
 
-## Gráficos: NVIDIA, AMD e Intel según el driver
+## Graphics: NVIDIA, AMD and Intel, depending on the driver
 
-TweakLedger no aplica una lista fija de valores. Antes de ofrecer un ajuste del driver comprueba que **tu driver lo tiene**, y el texto de cada ajuste cambia con la versión cuando su efecto depende de ella. Lo que tu driver no admite aparece como "no disponible", con el motivo.
+TweakLedger does not apply a fixed list of values. Before offering a driver tweak it checks that **your driver has it**, and the text of each tweak changes with the version when its effect depends on it. What your driver does not support is shown as "no disponible" (not available), with the reason.
 
 ### NVIDIA
 
-Se usa NVAPI, la interfaz oficial de NVIDIA, sobre el perfil global (lo mismo que cambia el Panel de control de NVIDIA). Para cada ajuste se compara la versión del driver con la que lo estrenó y, además, **se le pregunta al propio driver** si conoce el ajuste y qué valores admite.
+It uses NVAPI, NVIDIA's official interface, on the global profile (the same one the NVIDIA Control Panel changes). For each setting it compares the driver version with the one that introduced it and, in addition, **asks the driver itself** whether it knows the setting and which values it accepts.
 
-| Ajuste | Nivel | Desde el driver | Cómo se adapta |
+| Setting | Level | Since driver | How it adapts |
 |---|---|---|---|
-| Caché de sombreadores de 16 GB | Recomendado | 496.13 | NVIDIA subió el tope por defecto de 4 GB a 8, 12 y, desde la serie 590, 16 GB. Con un driver reciente aparece como "Ya estaba así"; con uno anterior se sube a 16 GB. Nunca reduce un tope mayor ni "Ilimitado". |
-| Modo de latencia baja = Activado | Recomendado | 436.02 | Deja un solo fotograma en cola. Hasta el driver 551.23 solo actúa en DirectX 9 y 11; desde entonces, también en DirectX 12. Si ya lo tienes en "Ultra", se respeta. En juegos con Reflex manda Reflex. |
-| Frecuencia de actualización preferida = La más alta | Opcional | cualquiera | Para juegos antiguos en pantalla completa que piden 60 Hz. |
-| Filtrado de texturas = Alto rendimiento | Opcional | cualquiera | Cosmético: cerca de 1% de FPS, sin efecto en la latencia. |
-| Modo de energía = Máximo rendimiento | Experimental | cualquiera | Solo en sobremesa: en portátiles no se ofrece. |
+| Shader cache size of 16 GB | Recommended | 496.13 | NVIDIA raised the default cap from 4 GB to 8, 12 and, since the 590 series, 16 GB. With a recent driver it shows as "Ya estaba así" (it was already set that way); with an older one it is raised to 16 GB. It never lowers a larger cap or "Unlimited". |
+| Low Latency Mode = On | Recommended | 436.02 | Keeps a single frame queued. Up to driver 551.23 it only acts in DirectX 9 and 11; since then, in DirectX 12 as well. If you already have it on "Ultra", that is respected. In games with Reflex, Reflex takes over. |
+| Preferred refresh rate = Highest available | Optional | any | For old fullscreen games that ask for 60 Hz. |
+| Texture filtering = High performance | Optional | any | Cosmetic: about 1% FPS, no effect on latency. |
+| Power management mode = Prefer maximum performance | Experimental | any | Desktop only: it is not offered on laptops. |
 
-Lo que no se cambia de forma global, a propósito: la sincronización vertical y el límite de FPS (dependen de si usas G-SYNC y chocan con la generación de fotogramas), G-SYNC, la optimización de subprocesos, el método de presentación de Vulkan/OpenGL, el sesgo de LOD, DLSS y Smooth Motion. Inicio explica qué conviene revisar a mano.
+What is deliberately not changed globally: vertical sync and the FPS cap (they depend on whether you use G-SYNC, and they clash with frame generation), G-SYNC, threaded optimization, the Vulkan/OpenGL present method, LOD bias, DLSS and Smooth Motion. Inicio explains what is worth checking by hand.
 
 ### AMD Radeon
 
-Se usa ADLX, la librería oficial que AMD instala con el driver (Adrenalin 23.2.1 o posterior) y con la que funciona AMD Software. TweakLedger no escribe ajustes de Radeon en el registro: los nombres y formatos cambian entre versiones del driver y AMD no los documenta.
+It uses ADLX, the official library that AMD installs with the driver (Adrenalin 23.2.1 or later) and that AMD Software itself works with. TweakLedger does not write Radeon settings to the registry: the names and formats change between driver versions and AMD does not document them.
 
-| Ajuste | Nivel | Qué hace |
+| Tweak | Level | What it does |
 |---|---|---|
-| Radeon Anti-Lag activado | Opcional | El procesador no se adelanta a la gráfica. Al activarlo, el driver apaga Radeon Chill; TweakLedger anota los dos para poder volver. |
-| Sin funciones del driver que añaden retraso | Opcional | Apaga, solo si estaban encendidas, Radeon Chill, Enhanced Sync, el límite de FPS del driver y Fluid Motion Frames. No toca Radeon Boost, la nitidez, el escalado ni la sincronización vertical. |
+| Radeon Anti-Lag on | Optional | The processor does not get ahead of the GPU. When it is turned on, the driver turns Radeon Chill off; TweakLedger records both so it can go back. |
+| No driver features that add latency | Optional | Turns off, only if they were on, Radeon Chill, Enhanced Sync, the driver's FPS limit and Fluid Motion Frames. It does not touch Radeon Boost, sharpening, upscaling or vertical sync. |
 
-Cómo se protege un equipo que no se ha podido probar:
+How a PC that could not be tested is protected:
 
-- **Proceso aparte.** La ventana nunca carga la librería del driver. Cada lectura y cada cambio los hace un proceso auxiliar que termina al acabar: si la librería fallara, se cae ese proceso y no TweakLedger.
-- **Solo lo que el driver declara admitir.** Se pregunta función por función (`IsSupported`). Lo que tu gráfica o tu driver no tienen, no se toca.
-- **Cada cambio se lee de vuelta.** Si el driver no lo aplicó, TweakLedger lo dice en lugar de darlo por bueno.
-- **Nunca** se activa Anti-Lag+, Chill, Boost, Enhanced Sync, el escalado ni la generación de fotogramas, ni se borra la caché de sombreadores.
-- **Gráfica correcta.** Con una Radeon integrada y otra gráfica dedicada, la integrada no se toca.
+- **A separate process.** The window never loads the driver's library. Every read and every change is done by a helper process that exits when it is done: if the library failed, that process would crash, not TweakLedger.
+- **Only what the driver declares it supports.** It asks feature by feature (`IsSupported`). What your card or your driver does not have is not touched.
+- **Every change is read back.** If the driver did not apply it, TweakLedger says so instead of taking it for granted.
+- **It never** turns on Anti-Lag+, Chill, Boost, Enhanced Sync, upscaling or frame generation, and it never clears the shader cache.
+- **The right GPU.** With an integrated Radeon and a different dedicated GPU, the integrated one is not touched.
 
-> **Sin probar en hardware real.** El desarrollo se hizo sin una Radeon. El orden de las funciones de ADLX se tomó de las cabeceras públicas del SDK de AMD y se comprobó con un driver simulado dentro de la autoprueba, pero nadie ha confirmado todavía los dos ajustes en una tarjeta real. Por eso son opcionales y no entran en *Aplicar recomendados*. Si tienes una Radeon, mira [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Not tested on real hardware.** Development was done without a Radeon. The order of the ADLX functions was taken from the public headers of AMD's SDK and checked against a simulated driver inside the self-test, but nobody has yet confirmed the two tweaks on a real card. That is why they are optional and are not part of *Aplicar recomendados*. If you have a Radeon, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Intel
 
-No hay ajustes del driver de Intel. Se aplican los de Windows (preferencia de gráfica por juego, juegos en ventana, HAGS, MPO) y los consejos de Inicio.
+There are no Intel driver tweaks. The Windows ones apply (per-game GPU preference, windowed games, HAGS, MPO), along with the advice in Inicio.
 
-### Informe de gráficos
+### Graphics report
 
-`TweakLedger.exe --gpu-report informe.txt` escribe, sin cambiar nada, las gráficas del equipo, sus drivers y lo que cada driver responde sobre los ajustes que TweakLedger maneja. Es lo que conviene adjuntar al informar de un problema con una tarjeta o un driver concretos.
+`TweakLedger.exe --gpu-report report.txt` writes, without changing anything, the PC's graphics cards, their drivers and what each driver answers about the settings TweakLedger handles. It is what you should attach when reporting a problem with a specific card or driver.
 
 ---
 
-## Juegos: un perfil por juego
+## Games: one profile per game
 
-La página **Juegos** es una cuadrícula con una tarjeta por cada juego conocido que encuentra instalado: su carátula, su nombre y cuántos de sus ajustes están activos. Pulsa la carátula para abrir el juego. Dentro, todo lo suyo está en tres apartados:
+The **Juegos** (Games) page is a grid with one card for each known game it finds installed: its cover art, its name and how many of its tweaks are active. Click the cover to open that game's view. Inside, everything about it is in three sections:
 
-- **En el juego**: los ajustes de su archivo, una tabla con lo que el juego tiene puesto ahora mismo frente a lo recomendado, y la guía de su menú.
-- **En el driver de NVIDIA**: su perfil, con el valor de cada ajuste y de dónde sale.
-- **En Windows**: las optimizaciones de pantalla completa y la prioridad de CPU.
+- **En el juego** (in the game): the tweaks to its file, a table with what the game has set right now against what is recommended, and its menu guide.
+- **En el driver de NVIDIA** (in the NVIDIA driver): its profile, with the value of each setting and where it comes from.
+- **En Windows** (in Windows): fullscreen optimizations and CPU priority.
 
-Como en Optimizar, nada cambia hasta que revisas y confirmas. El buscador de Optimizar también encuentra estos ajustes y te lleva a ellos.
+As in Optimizar, nothing changes until you review and confirm. The search box in Optimizar also finds these tweaks and takes you to them.
 
-| Juego | Ajustes en su archivo | Perfil de NVIDIA | Casilla de pantalla completa | Guía del menú |
+| Game | Tweaks to its file | NVIDIA profile | Fullscreen checkbox | Menu guide |
 |---|---|---|---|---|
-| Fortnite | Sí: pantalla completa, sin VSync ni desenfoque | Sí | No: solo usa DirectX 12 | Sí |
-| Counter-Strike 2 | Sí | Sí | Sí | Sí |
-| Apex Legends | Sí | Sí | No: solo usa DirectX 12 | Sí |
-| Overwatch | Sí | Sí | Sí | Sí |
-| Rainbow Six Siege | Sí | Sí | No: solo usa DirectX 12 | Sí |
-| Rust | Sí | Sí | Sí | Sí |
-| Valorant | No: guarda sus ajustes en tu cuenta de Riot y los vuelve a bajar al iniciar sesión | Sí | Sí | Sí |
-| Marvel Rivals | No: NetEase prohíbe modificar sus archivos de gráficos y el juego detecta los cambios | Sí | No: solo usa DirectX 12 | Sí |
+| Fortnite | Yes: fullscreen, no VSync or motion blur | Yes | No: it only uses DirectX 12 | Yes |
+| Counter-Strike 2 | Yes | Yes | Yes | Yes |
+| Apex Legends | Yes | Yes | No: it only uses DirectX 12 | Yes |
+| Overwatch | Yes | Yes | Yes | Yes |
+| Rainbow Six Siege | Yes | Yes | No: it only uses DirectX 12 | Yes |
+| Rust | Yes | Yes | Yes | Yes |
+| Valorant | No: it keeps its settings in your Riot account and downloads them again when you sign in | Yes | Yes | Yes |
+| Marvel Rivals | No: NetEase forbids modifying its graphics files and the game detects changes | Yes | No: it only uses DirectX 12 | Yes |
 
-**Ajustes competitivos.** Los perfiles de Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege y Rust cambian, en el archivo de ajustes del juego, las opciones que más pesan en FPS y latencia (modo de pantalla, sincronización vertical, sombras, efectos). Todos siguen las mismas reglas:
+**Competitive settings.** The profiles for Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege and Rust change, in the game's settings file, the options that weigh most on FPS and latency (display mode, vertical sync, shadows, effects). They all follow the same rules:
 
-- Solo se tocan opciones que **el menú del propio juego ofrece**, con valores que ese menú admite. Nada de órdenes ocultas.
-- Solo se cambia una opción que **ya está en el archivo**. TweakLedger no añade líneas: si una versión nueva del juego renombra una opción, no la encuentra y no escribe nada.
-- Todo lo demás se conserva tal cual: codificación, comentarios, espacios y saltos de línea.
-- Hay que **cerrar el juego** antes de aplicar o revertir: al salir, el juego vuelve a escribir su archivo.
-- Antes se guarda una copia completa del archivo y el valor anterior de cada opción. Al revertir desde Historial, cada una vuelve a como estaba.
-- Si el archivo está marcado como solo lectura, no se toca y se dice.
-- Lo que va a gustos (campo de visión, antialiasing, texturas) no se cambia: está en la guía.
+- Only options that **the game's own menu offers** are touched, with values that menu accepts. No hidden commands.
+- Only an option that **is already in the file** is changed. TweakLedger does not add lines: if a new version of the game renames an option, it does not find it and writes nothing.
+- Everything else is kept as it is: encoding, comments, spaces and line breaks.
+- You have to **close the game** before applying or reverting: when it exits, the game writes its file again.
+- First a full copy of the file and the previous value of each option are saved. When you revert from Historial, each one goes back to what it was.
+- If the file is marked read-only, it is not touched and TweakLedger says so.
+- Matters of taste (field of view, antialiasing, textures) are not changed: they are in the guide.
 
-> **Sin probar en instalaciones reales.** Estos cinco perfiles se escribieron con la documentación de cada juego y con el formato de sus archivos, y la autoprueba los recorre con archivos inventados, pero nadie los ha confirmado todavía con el juego instalado. TweakLedger lo avisa en cada uno. Después de aplicar, mira en el menú del juego que todo quedó como esperas, y cuéntalo: mira [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Not tested on real installations.** These five profiles were written from each game's documentation and the format of its files, and the self-test runs through them with made-up files, but nobody has yet confirmed them with the game installed. TweakLedger says so on each one. After applying, check in the game's menu that everything ended up as you expect, and tell us: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**Perfil de NVIDIA por juego.** Escribe tres valores en el perfil que el driver ya trae para ese juego (el de «Configuración de programa» del Panel de control de NVIDIA): modo de energía en máximo rendimiento, filtrado de texturas en alto rendimiento y la frecuencia de actualización más alta. Solo actúan mientras el juego está abierto; tu configuración global y los demás programas no cambian. No crea ni borra perfiles, y al revertir vuelve el valor que había en cada uno. La vista del juego enseña el perfil tal como está, lo actives o no: el valor de cada ajuste para ese juego y si sale de su perfil, de tu configuración global o del valor por defecto del driver.
+**Per-game NVIDIA profile.** It writes three values to the profile the driver already ships for that game (the one under "Program Settings" in the NVIDIA Control Panel): power management mode at maximum performance, texture filtering at high performance and the highest refresh rate. They only act while the game is open; your global settings and the other programs do not change. It does not create or delete profiles, and reverting restores the value each one had. The game's view shows the profile as it is, whether you turn the tweak on or not: the value of each setting for that game and whether it comes from its profile, from your global settings or from the driver's default.
 
-**Optimizaciones de pantalla completa.** Desde Windows 10 1703, cuando un juego pide «pantalla completa» Windows lo muestra en realidad como una ventana sin bordes que él optimiza, para que Alt+Tab, el volumen y las notificaciones salgan al instante. Muchas guías aseguran que eso añade retraso. Lo que se sabe:
+**Fullscreen optimizations.** Since Windows 10 1703, when a game asks for "fullscreen" Windows actually shows it as a borderless window that it optimizes, so that Alt+Tab, the volume control and notifications appear instantly. Many guides claim that this adds latency. What is known:
 
-- Microsoft afirma que rinde igual o mejor que la pantalla completa exclusiva, y no se ha encontrado ninguna medición publicada que demuestre lo contrario. Aun así hay jugadores que notan tirones y la quitan; por eso el ajuste es experimental.
-- Solo cuenta en juegos de **DirectX 10 u 11** puestos en «Pantalla completa». DirectX 12 no tiene pantalla completa exclusiva a la que volver: en un juego que solo usa DirectX 12 la casilla no cambia nada, y TweakLedger no la ofrece.
-- El ajuste marca en el programa del juego la casilla «Deshabilitar optimizaciones de pantalla completa» (Propiedades > Compatibilidad), solo para tu usuario, y al revertir la desmarca. Las demás opciones de compatibilidad que tuviera ese programa se conservan. Si abriste TweakLedger con la contraseña de otra cuenta de administrador no se ofrece, porque quedaría marcada en esa otra cuenta.
-- A cambio, Alt+Tab tarda más y la pantalla parpadea al salir del juego. Mide con la página Medir antes de quedártelo.
+- Microsoft states that it performs as well as or better than exclusive fullscreen, and no published measurement proving otherwise has been found. Even so, some players notice stutter and turn it off; that is why the tweak is experimental.
+- It only matters in **DirectX 10 or 11** games set to "Fullscreen". DirectX 12 has no exclusive fullscreen to go back to: in a game that only uses DirectX 12 the checkbox changes nothing, and TweakLedger does not offer it.
+- The tweak ticks the "Disable fullscreen optimizations" checkbox on the game's program (Properties > Compatibility), for your user only, and unticks it on revert. Any other compatibility options that program had are kept. If you opened TweakLedger with the password of another administrator account it is not offered, because the checkbox would end up ticked on that other account.
+- In exchange, Alt+Tab takes longer and the screen flickers when you leave the game. Measure with the Medir page before keeping it.
 
-**Prioridad alta de CPU.** Sigue siendo experimental y de beneficio no demostrado; hay una por juego.
+**High CPU priority.** It is still experimental and of unproven benefit; there is one per game.
 
-**Guía del menú.** Lo que conviene poner a mano dentro de cada juego: baja latencia (Reflex o Anti-Lag 2), sincronización vertical, sombras y efectos. Se muestra siempre, también en los juegos cuyo archivo no se edita.
+**Menu guide.** What is worth setting by hand inside each game: low latency (Reflex or Anti-Lag 2), vertical sync, shadows and effects. It is always shown, also for the games whose file is not edited.
 
-**Carátulas.** Salen de archivos que ya están en tu disco: la carátula que Steam guarda en su caché, la ilustración de arranque del juego si es vertical o, si no hay ninguna de las dos, el icono de su programa. TweakLedger no incluye imágenes de ningún juego ni descarga nada.
+**Cover art.** It comes from files that are already on your disk: the cover Steam keeps in its cache, the game's splash image if it is vertical or, if there is neither, its program's icon. TweakLedger does not include images of any game and downloads nothing.
 
-**Desinstalar un juego.** En el menú de cada tarjeta (⋯, o clic derecho) está **Desinstalar…**. TweakLedger no borra archivos de ningún juego; solo abre, con tus permisos normales y no como administrador, lo que ya existe para eso:
+**Uninstalling a game.** In each card's menu (⋯, or right-click) there is **Desinstalar…** (uninstall). TweakLedger does not delete any game's files; it only opens, with your normal rights and not as administrator, what already exists for that:
 
-- Si el juego es de Steam, la ventana de desinstalar de Steam.
-- Si el juego registró su propio desinstalador en Windows (el que abre «Aplicaciones instaladas»), ese. Tienen que coincidir el nombre y la carpeta del juego, para no abrir por error el desinstalador del lanzador entero.
-- Si es de Epic Games Launcher, que no ofrece un desinstalador por juego, los pasos y un botón que abre el lanzador.
-- En cualquier otro caso, los pasos y un botón que abre Aplicaciones de Windows.
+- If the game is from Steam, Steam's uninstall window.
+- If the game registered its own uninstaller in Windows (the one "Installed apps" opens), that one. Both the game's name and its folder have to match, so as not to open the whole launcher's uninstaller by mistake.
+- If it is from Epic Games Launcher, which offers no per-game uninstaller, the steps and a button that opens the launcher.
+- In any other case, the steps and a button that opens the Windows Apps settings.
 
-TweakLedger te pide confirmación antes de abrirlo, porque no todos los desinstaladores vuelven a preguntar; a partir de ahí es ese programa el que borra el juego. Antes propone revertir lo que cambió para ese juego, y no abre el desinstalador mientras el juego esté abierto. Cuando el juego desaparece del disco, quita su tarjeta.
+TweakLedger asks for confirmation before opening it, because not every uninstaller asks again; from there on it is that program that deletes the game. Before that, TweakLedger offers to revert what it changed for that game, and it does not open the uninstaller while the game is open. When the game disappears from the disk, it removes its card.
 
-`TweakLedger.exe --games-report juegos.txt` escribe, sin cambiar nada, los juegos detectados, dónde están sus archivos, el estado de cada perfil, de dónde sale la imagen de su tarjeta y qué se abriría para desinstalarlo.
+`TweakLedger.exe --games-report games.txt` writes, without changing anything, the detected games, where their files are, the state of each profile, where the image on each card comes from and what would be opened to uninstall it.
 
-## Game Boost automático
+## Automatic Game Boost
 
-En la página **Game Boost**, marca **Activarlo solo al abrir un juego**:
+On the **Game Boost** page, tick **Activarlo solo al abrir un juego** (turn it on automatically when a game opens):
 
-- TweakLedger se queda junto al reloj; cerrar la ventana solo la oculta. Para cerrarlo del todo, haz clic derecho en su icono y elige «Salir de TweakLedger».
-- Cada pocos segundos mira si está abierto alguno de los juegos que conoce (por el nombre de su proceso, esté donde esté instalado) o alguno que hayas añadido con **Añadir un juego…**. Para mirar no abre ni toca ningún proceso.
-- Al abrir un juego activa Game Boost con lo que tengas marcado. Al cerrarlo, lo desactiva y devuelve todo.
-- Si lo desactivas a mano con el juego abierto, no insiste hasta que cierres el juego.
-- En automático solo cierra las apps cuyo cierre ya confirmaste alguna vez al activarlo a mano. El resto de lo que marcaste se aplica igual.
-- No abre diálogos ni le quita el foco al juego.
-- **Abrir TweakLedger al iniciar Windows** es opcional: crea una tarea de Windows que lo abre sin ventana, junto al reloj, medio minuto después de iniciar sesión. Lo abre como administrador y sin preguntarte cada vez, así que márcalo solo si lo vas a usar. Lo que abre es una copia que TweakLedger guarda en `C:\Program Files\TweakLedger\Inicio`, donde solo un administrador puede cambiarla, y que pone al día cuando abres una versión más nueva. Queda anotada en Historial, y se quita con su copia desde ahí o desmarcando la casilla.
+- TweakLedger stays next to the clock; closing the window only hides it. To quit it completely, right-click its icon and choose "Salir de TweakLedger" (quit TweakLedger).
+- Every few seconds it looks at whether any of the games it knows is open (by its process name, wherever it is installed) or any you added with **Añadir un juego…** (add a game). To look, it does not open or touch any process.
+- When a game opens it turns Game Boost on with whatever you have ticked. When the game closes, it turns it off and puts everything back.
+- If you turn it off by hand with the game open, it does not insist until you close the game.
+- In automatic mode it only closes the apps whose closing you already confirmed at some point when turning it on by hand. The rest of what you ticked is applied all the same.
+- It does not open dialogs or take the focus away from the game.
+- **Abrir TweakLedger al iniciar Windows** (open TweakLedger when Windows starts) is optional: it creates a Windows task that opens it without a window, next to the clock, half a minute after you sign in. It opens it as administrator and without asking you each time, so tick it only if you are going to use it. What it opens is a copy that TweakLedger keeps in `C:\Program Files\TweakLedger\Inicio`, where only an administrator can change it, and which it brings up to date when you open a newer version. It is recorded in Historial, and it is removed along with its copy from there or by unticking the box.
 
-## Equipo: hardware desaprovechado, discos y temperaturas
+## Equipo: untapped hardware, disks and temperatures
 
-La página **Equipo** solo lee. No cambia la BIOS, el firmware ni ningún ajuste: explica qué está dejando rendimiento sin usar y dónde se arregla.
+The **Equipo** (Hardware) page only reads. It does not change the BIOS, the firmware or any setting: it explains what is leaving performance unused and where it is fixed.
 
-| Qué mira | Qué te dice |
+| What it looks at | What it tells you |
 |---|---|
-| **Reparto de la memoria** | Si todos los módulos están en un canal, o si un canal tiene más memoria que el otro, y el cambio exacto que lo arregla («intercambia el módulo de la ranura A2 con el de la B1»). Si la placa no dice en qué canal está cada ranura, o la memoria va soldada, no opina. |
-| **Perfil de memoria** | Si la memoria funciona por debajo de la velocidad para la que se vendió: el perfil XMP, DOCP o EXPO está apagado. |
-| **Resizable BAR** | Si la gráfica lo admite y está apagado, y lo que hace falta para activarlo. En una Intel Arc es importante, porque sin él pierde mucho rendimiento; en las demás es una sugerencia. |
-| **Guía de BIOS** | La tecla para entrar y dónde están el perfil de memoria y Resizable BAR en los menús de tu marca: ASUS, MSI, Gigabyte, ASRock, Biostar, HP, Dell, Lenovo o Acer. Puedes elegir otra. El botón **Reiniciar y entrar en la BIOS** pide confirmación y hace lo mismo que pulsar la tecla al encender. |
-| **Discos** | Lo que cada disco cuenta de su propia salud (registro NVMe o atributos SMART): temperatura, horas encendido, desgaste, bloques de reserva y sectores dañados. «En riesgo» se reserva para lo que el propio disco o Windows declaran como fallo; el desgaste y los sectores sustituidos son «Atención». |
-| **Temperatura de la gráfica** | La lectura actual, la temperatura a la que la tarjeta empieza a bajar su rendimiento y la máxima de tu última sesión de juego. |
+| **Memory layout** | Whether all the modules are on one channel, or one channel has more memory than the other, and the exact change that fixes it ("intercambia el módulo de la ranura A2 con el de la B1": swap the module in slot A2 with the one in B1). If the motherboard does not say which channel each slot is on, or the memory is soldered, it gives no opinion. |
+| **Memory profile** | Whether the memory is running below the speed it was sold for: the XMP, DOCP or EXPO profile is off. |
+| **Resizable BAR** | Whether the GPU supports it and it is off, and what is needed to turn it on. On an Intel Arc it matters, because without it the card loses a lot of performance; on the others it is a suggestion. |
+| **BIOS guide** | The key to get in and where the memory profile and Resizable BAR are in your brand's menus: ASUS, MSI, Gigabyte, ASRock, Biostar, HP, Dell, Lenovo or Acer. You can pick another one. The **Reiniciar y entrar en la BIOS** (restart and enter the BIOS) button asks for confirmation and does the same as pressing the key at power-on. |
+| **Disks** | What each disk reports about its own health (NVMe log or SMART attributes): temperature, power-on hours, wear, spare blocks and bad sectors. "En riesgo" (at risk) is reserved for what the disk itself or Windows declares a failure; wear and reallocated sectors are "Atención" (attention). |
+| **GPU temperature** | The current reading, the temperature at which the card starts to lower its performance and the maximum of your last gaming session. |
 
-**Avisos.** Mientras TweakLedger está abierto (también oculto junto al reloj) y hay un juego en marcha, mide la temperatura de la gráfica cada pocos segundos. Si llega a su límite, o se queda a un paso, y se mantiene, avisa una vez por sesión; al cerrar el juego guarda la máxima. Cuando arranca con Windows revisa los discos y solo avisa si alguno va mal. Todo esto aparece también en Inicio, con un enlace a su explicación en Equipo.
+**Warnings.** While TweakLedger is open (also hidden next to the clock) and a game is running, it measures the GPU temperature every few seconds. If it reaches its limit, or gets within a step of it, and stays there, it warns once per session; when the game closes it saves the maximum. When it starts with Windows it checks the disks and only warns if one of them is doing badly. All of this also appears in Inicio, with a link to its explanation in Equipo.
 
-Cosas que conviene saber:
+Things worth knowing:
 
-- Los discos se consultan sin pedir acceso de lectura ni de escritura, así que la consulta no puede cambiar nada en ellos. Un disco externo USB, o uno detrás de un controlador RAID, puede no entregar sus datos.
-- La temperatura es la que el driver gráfico publica a Windows, la misma del Administrador de tareas. Los drivers antiguos y muchas gráficas integradas no la publican.
-- Los nombres de menú de cada marca salen de la documentación del fabricante y cambian con el modelo y la versión de la BIOS: tómalos como orientación.
+- The disks are queried without asking for read or write access, so the query cannot change anything on them. An external USB disk, or one behind a RAID controller, may not hand over its data.
+- The temperature is the one the graphics driver reports to Windows, the same one Task Manager shows. Old drivers and many integrated GPUs do not report it.
+- Each brand's menu names come from the manufacturer's documentation and change with the model and the BIOS version: take them as a guide.
 
 ---
 
-## Qué hace cada ajuste
+## What each tweak does
 
-Los nombres son los que ves en **Optimizar**. Cada fila se despliega con la explicación completa.
+The names are the ones you see in **Optimizar**, with their meaning in English. Each row expands to show the full explanation.
 
-**Recomendados** (los activa el botón *Aplicar recomendados*):
+**Recomendados** (Recommended; the *Aplicar recomendados* button turns these on):
 
-| Ajuste | Detalle |
+| Name on screen | What it does |
 |---|---|
-| Plan de energía para juegos | Basado en Alto rendimiento: procesador al 100% mínimo, sin aparcar núcleos, sin suspensión USB, PCIe sin ASPM. No desactiva los estados de reposo de la CPU. En portátiles pasa a opcional. |
-| Menos CPU reservada para segundo plano | MMCSS SystemResponsiveness = 10. |
-| Relojes del sistema por defecto | Quita `useplatformclock` y `useplatformtick` solo si alguna guía los había puesto. |
-| Monitores a su frecuencia máxima | Cada monitor a sus Hz máximos. |
-| Modo de juego de Windows | Windows prioriza el juego y pausa Windows Update mientras juegas. |
-| Xbox Game Bar sin grabación de fondo | Sin grabación en segundo plano; la superposición Win+G sigue funcionando. |
-| Juegos en ventana optimizados | Solo en Windows 11 22H2 o posterior: los juegos DirectX 10 y 11 en ventana o sin bordes usan el modo de presentación moderno. |
-| Juegos en la gráfica dedicada | Solo en equipos con gráfica integrada y dedicada: los juegos conocidos que estén instalados se marcan como "Alto rendimiento". |
-| NVIDIA: caché de sombreadores de 16 GB | Según el driver (ver la sección de gráficos). |
-| NVIDIA: modo de latencia baja | Un solo fotograma en cola. Según el driver. |
-| Mouse sin aceleración | Cursor 1:1. |
-| Sin avisos de teclas especiales | Evita la ventana de Shift ×5 en mitad de la partida. |
-| USB sin ahorro de energía | Windows no apaga mouse, teclado ni auriculares USB. |
-| Tarjeta de red sin ahorro de energía | PnPCapabilities y EEE/Green Ethernet si el driver lo expone. |
-| Red sin agrupar interrupciones | Interrupt Moderation desactivado. Mejora de microsegundos. |
-| Windows Update sin compartir subida | No sube actualizaciones a otros PCs. |
-| Windows sin animaciones | Ventanas, menús, listas y barra de tareas sin animación. |
-| Menús sin retardo | Los submenús se abren sin la espera de 400 ms. |
-| Barra de tareas sin extras | Oculta Noticias e intereses, los Widgets, Reunirse ahora y los destacados de búsqueda. |
-| Sin anuncios ni apps instaladas solas | Sin apps promocionadas, sin Bing en Inicio, sin historial de actividad. |
-| Telemetría de Windows al mínimo | DiagTrack y tareas de recopilación que provocan picos de CPU y disco. |
-| Sin servicios de mapas ni modo demo | MapsBroker, RetailDemo y TrkWks. |
-| Sin tareas programadas prescindibles | Mapas, WinSAT, diagnósticos de energía y solucionador automático. |
-| Fortnite en pantalla completa sin VSync | Edita GameUserSettings.ini con copia de seguridad. Solo si Fortnite está instalado. Está en la página Juegos. |
+| Plan de energía para juegos | **Gaming power plan.** Based on High performance: processor minimum at 100%, no core parking, no USB suspend, PCIe without ASPM. It does not disable the CPU's idle states. On laptops it becomes optional. |
+| Menos CPU reservada para segundo plano | **Less CPU reserved for background work.** MMCSS SystemResponsiveness = 10. |
+| Relojes del sistema por defecto | **Default system clocks.** Removes `useplatformclock` and `useplatformtick`, only if some guide had set them. |
+| Monitores a su frecuencia máxima | **Monitors at their maximum refresh rate.** Each monitor at its maximum Hz. |
+| Modo de juego de Windows | **Windows Game Mode.** Windows prioritizes the game and pauses Windows Update while you play. |
+| Xbox Game Bar sin grabación de fondo | **Xbox Game Bar without background recording.** No recording in the background; the Win+G overlay keeps working. |
+| Juegos en ventana optimizados (Windows 11) | **Optimized windowed games.** Only on Windows 11 22H2 or later: DirectX 10 and 11 games in a window or borderless use the modern presentation mode. |
+| Juegos en la gráfica dedicada | **Games on the dedicated GPU.** Only on PCs with an integrated and a dedicated GPU: the known games that are installed are set to "High performance". |
+| NVIDIA: caché de sombreadores de 16 GB | **NVIDIA: 16 GB shader cache.** Depends on the driver (see the graphics section). |
+| NVIDIA: modo de latencia baja | **NVIDIA: low latency mode.** A single frame queued. Depends on the driver. |
+| Mouse sin aceleración | **Mouse without acceleration.** 1:1 pointer. |
+| Sin avisos de teclas especiales | **No Sticky Keys prompts.** Avoids the Shift ×5 window in the middle of a match. |
+| USB sin ahorro de energía | **USB without power saving.** Windows does not power down USB mice, keyboards or headsets. |
+| Tarjeta de red sin ahorro de energía | **Network adapter without power saving.** PnPCapabilities, and EEE/Green Ethernet if the driver exposes it. |
+| Red sin agrupar interrupciones | **Network without interrupt moderation.** Interrupt Moderation turned off. A gain of microseconds. |
+| Windows Update sin compartir subida | **Windows Update without upload sharing.** It does not upload updates to other PCs. |
+| Windows sin animaciones | **Windows without animations.** Windows, menus, lists and the taskbar without animation. |
+| Menús sin retardo | **Menus without delay.** Submenus open without the 400 ms wait. |
+| Barra de tareas sin extras | **Taskbar without extras.** Hides News and interests, Widgets, Meet Now and search highlights. |
+| Sin anuncios ni apps instaladas solas | **No ads or self-installing apps.** No promoted apps, no Bing in Start, no activity history. |
+| Telemetría de Windows al mínimo | **Windows telemetry at the minimum.** DiagTrack and the data-collection tasks that cause CPU and disk spikes. |
+| Sin servicios de mapas ni modo demo | **No maps services or demo mode.** MapsBroker, RetailDemo and TrkWks. |
+| Sin tareas programadas prescindibles | **No dispensable scheduled tasks.** Maps, WinSAT, power diagnostics and the automatic troubleshooter. |
+| Fortnite en pantalla completa sin VSync | **Fortnite in fullscreen without VSync.** Edits GameUserSettings.ini with a backup copy. Only if Fortnite is installed. It is on the Juegos page. |
 
-**Opcionales** (dependen de cómo uses el PC):
+**Opcionales** (Optional; they depend on how you use the PC):
 
-- Sin sombras ni transparencias, OneDrive desactivado, Sin hibernación, Repetición de teclado más rápida.
-- Tráfico de juego con marca prioritaria (QoS DSCP 46), Sin Inicio rápido de Windows.
-- Apps de la Store sin segundo plano, Sin indexación de archivos, Sin cola de impresión, Sin compresión de memoria.
-- Servicios poco usados en manual, Sin programas instalados por la BIOS (WPBT), Sin apps que se instalan al conectar dispositivos, Ubicación desactivada, Copilot y la IA de Windows desactivados.
-- Navegadores: Edge y Chrome sin segundo plano, Edge sin funciones extra, Brave sin funciones extra.
-- Gráficos: NVIDIA con la frecuencia preferida más alta, NVIDIA con filtrado en alto rendimiento, AMD Radeon Anti-Lag, AMD sin funciones que añaden retraso.
-- Juegos (en la página Juegos): ajustes competitivos de Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege y Rust, y perfil de NVIDIA de cada juego instalado.
+- *Sin sombras ni transparencias* (no shadows or transparency), *OneDrive desactivado* (OneDrive disabled), *Sin hibernación* (no hibernation), *Repetición de teclado más rápida* (faster keyboard repeat).
+- *Tráfico de juego con marca prioritaria* (game traffic marked as priority: QoS DSCP 46), *Sin Inicio rápido de Windows* (no Windows Fast Startup).
+- *Apps de la Store sin segundo plano* (Store apps without background activity), *Sin indexación de archivos* (no file indexing), *Sin cola de impresión* (no print spooler), *Sin compresión de memoria* (no memory compression).
+- *Servicios poco usados en manual* (rarely used services set to manual), *Sin programas instalados por la BIOS* (no programs installed by the BIOS: WPBT), *Sin apps que se instalan al conectar dispositivos* (no apps that install themselves when you connect devices), *Ubicación desactivada* (location disabled), *Copilot y la IA de Windows desactivados* (Copilot and Windows AI disabled).
+- Browsers: *Edge y Chrome sin segundo plano* (Edge and Chrome without background activity), *Edge sin funciones extra* (Edge without extra features), *Brave sin funciones extra* (Brave without extra features).
+- Graphics: *NVIDIA: frecuencia preferida, la más alta* (preferred refresh rate: highest available), *NVIDIA: filtrado en alto rendimiento* (texture filtering at high performance), *AMD: Radeon Anti-Lag*, *AMD: sin funciones que añaden retraso* (no features that add latency).
+- Games (on the Juegos page): the competitive settings for Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege and Rust, and the NVIDIA profile of each installed game.
 
-**Experimentales** (sin beneficio comprobado; activa uno a la vez y mide):
+**Experimentales** (Experimental; no proven benefit: turn on one at a time and measure):
 
-- Temporizador del sistema sin pausas (`disabledynamictick`), Turnos de CPU cortos y fijos (Win32PrioritySeparation 0x2A), Programación de GPU por hardware (HAGS), Sin superposiciones multiplano (MPO).
-- Interrupciones MSI en la tarjeta gráfica y en la de red.
-- Juegos (en la página Juegos): prioridad alta de CPU para cada juego instalado (IFEO) y optimizaciones de pantalla completa deshabilitadas para cada juego instalado que use DirectX 10 u 11.
-- NVIDIA: máximo rendimiento siempre (solo sobremesa).
-
----
-
-## Lo que solo se puede hacer a mano
-
-Inicio muestra estos consejos cuando aplican a tu equipo:
-
-- **Perfil de memoria**: si la RAM funciona por debajo de su velocidad nominal, activa en la BIOS el perfil XMP, DOCP o EXPO. Es la mejora gratuita más grande en muchos sobremesa. Con 4 módulos o kits mezclados puede no ser estable: comprueba con TestMem5 u OCCT. Los pasos salen con los menús de la marca de tu placa.
-- **Reparto de la memoria**: si todos los módulos están en un canal, o un canal tiene más memoria que el otro, Equipo dice qué módulo cambiar de ranura.
-- **Resizable BAR**: si tu gráfica lo admite y está apagado, se activa en la BIOS.
-- **Discos y temperatura**: un disco que avisa de fallos pide una copia de seguridad cuanto antes; una gráfica que llega a su límite jugando, limpieza y mejor ventilación.
-- **Driver de red**: si la tarjeta usa el driver genérico de Windows, instala el del fabricante.
-- **Mouse y router**: 1000 Hz de polling, puerto USB trasero, y SQM o QoS anti-bufferbloat en el router.
-- **Dentro del juego**: baja latencia activada (Reflex o Anti-Lag 2), VSync desactivado dentro del juego y pantalla completa.
-- **G-SYNC o FreeSync**: actívalo, con VSync activado en el panel del driver y los FPS limitados unos pocos por debajo de los Hz.
+- *Temporizador del sistema sin pausas* (system timer without pauses: `disabledynamictick`), *Turnos de CPU cortos y fijos* (short, fixed CPU time slices: Win32PrioritySeparation 0x2A), *Programación de GPU por hardware* (hardware-accelerated GPU scheduling, HAGS), *Sin superposiciones multiplano (MPO)* (no multiplane overlays).
+- *Interrupciones MSI en la tarjeta gráfica* and *Interrupciones MSI en la tarjeta de red* (MSI interrupts on the graphics card and on the network adapter).
+- Games (on the Juegos page): high CPU priority for each installed game (IFEO), and fullscreen optimizations disabled for each installed game that uses DirectX 10 or 11.
+- *NVIDIA: máximo rendimiento siempre* (always maximum performance; desktop only).
 
 ---
 
-## Lo que TweakLedger no hace a propósito
+## What can only be done by hand
 
-Todo esto aparece en guías de "tweaks", pero la documentación de Microsoft, NVIDIA, AMD y Riot, y las mediciones publicadas (valleyofdoom/PC-Tuning, djdallmann/GamingPCSetup), lo desaconsejan:
+Inicio shows this advice when it applies to your PC:
 
-| Ajuste | Por qué no |
+- **Memory profile**: if the RAM runs below its rated speed, turn on the XMP, DOCP or EXPO profile in the BIOS. It is the biggest free improvement on many desktops. With 4 modules or mixed kits it may not be stable: check with TestMem5 or OCCT. The steps are shown with the menus of your motherboard's brand.
+- **Memory layout**: if all the modules are on one channel, or one channel has more memory than the other, Equipo says which module to move to another slot.
+- **Resizable BAR**: if your GPU supports it and it is off, you turn it on in the BIOS.
+- **Disks and temperature**: a disk that reports failures calls for a backup as soon as possible; a GPU that reaches its limit while gaming, for cleaning and better airflow.
+- **Network driver**: if the adapter uses Windows' generic driver, install the manufacturer's.
+- **Mouse and router**: 1000 Hz polling, a rear USB port, and SQM or anti-bufferbloat QoS on the router.
+- **Inside the game**: low latency turned on (Reflex or Anti-Lag 2), VSync turned off inside the game, and fullscreen.
+- **G-SYNC or FreeSync**: turn it on, with VSync on in the driver's panel and the FPS capped a few below the Hz.
+
+---
+
+## What TweakLedger deliberately does not do
+
+All of this appears in "tweak" guides, but the documentation from Microsoft, NVIDIA, AMD and Riot, and the published measurements (valleyofdoom/PC-Tuning, djdallmann/GamingPCSetup), advise against it:
+
+| Tweak | Why not |
 |---|---|
-| Desactivar VBS, Integridad de memoria, Secure Boot o TPM | Son protecciones de Windows y Vanguard puede exigirlas (error **VAN:RESTRICTION 5**). |
-| Desactivar Defender, UAC, el firewall o las mitigaciones Spectre/Meltdown | Riesgo de seguridad, casi sin ganancia. |
-| `testsigning`, `nointegritychecks`, `debug` en BCD | Bloquean Vanguard y Easy Anti-Cheat. |
-| `useplatformclock true` o desactivar HPET | Forzar HPET hace cada lectura de tiempo unas 30 veces más lenta. |
-| NetworkThrottlingIndex = FFFFFFFF | Medido: no baja la latencia y sube la latencia DPC de la red. |
-| TcpAckFrequency / TCPNoDelay (Nagle) | Los juegos competitivos usan UDP; Nagle solo afecta a TCP. |
-| MouseDataQueueSize / KeyboardDataQueueSize | Es un tamaño de búfer, no un retraso. Valores bajos pueden perder pulsaciones. |
-| Servicios de "timer resolution" | Desde Windows 10 2004 solo afectan al propio programa; cada juego pide su resolución. |
-| Desactivar SysMain | No da FPS, y con un disco duro empeora los tiempos de carga. |
-| Desactivar el archivo de paginación | Algunos juegos dan tirones o se cierran. |
-| Borrar Prefetch o la caché de sombreadores en cada limpieza | Empeora la carga y causa tirones. |
-| Plan "Ultimate Performance" | Sin diferencia medible frente a Alto rendimiento en sobremesa. |
-| Process Lasso o prioridades forzadas en Valorant | Hay informes de conflictos con Vanguard; por eso la prioridad por IFEO es experimental. |
-| Deshabilitar las optimizaciones de pantalla completa en todo Windows, con valores del registro | Microsoft documenta la casilla de cada programa, no un interruptor general, y afirma que las optimizaciones rinden igual o mejor. TweakLedger solo ofrece esa casilla, juego a juego y como experimental, y no en los juegos que solo usan DirectX 12, donde no cambia nada. |
-| Reagrupar svchost (SvcHostSplitThresholdInKB) | Ahorra muy poca memoria y puede interferir con los servicios de Xbox. |
-| Deshabilitar "los 20 servicios" de los tutoriales | En un Windows actual ya están en manual y parados: deshabilitarlos no libera nada y rompe funciones sin avisar. |
-| "Limpiadores de RAM" que vacían la memoria de todo | Con memoria libre no dan nada, y las apps tienen que volver a cargar sus datos. |
-| DistributeTimers, PowerThrottlingOff, LargeSystemCache | Sin documentación ni mediciones. |
-| Desactivar IPv6 o Teredo | Microsoft lo desaconseja, y Teredo lo usan los servicios de Xbox. |
-| Quitar Edge o todas las apps de la Store | Windows lo reinstala y rompería los juegos de la Store. |
-| Desactivar BitLocker | Baja la seguridad del disco a cambio de una ganancia que no se nota en juegos. |
-| Editar los archivos de ajustes de Valorant o de Marvel Rivals | Valorant los guarda en la cuenta de Riot y los vuelve a bajar; NetEase prohíbe modificar los de Marvel Rivals y el juego lo detecta. |
-| Órdenes ocultas o valores fuera del menú en los archivos de los juegos | Los juegos los limitan o los sancionan. Solo se cambian opciones que el propio menú ofrece. |
-| Cambiar ajustes de la BIOS, voltajes o ventiladores | TweakLedger explica dónde está cada opción y lee sensores; no escribe en el firmware ni controla el hardware. |
-| Descargar y ejecutar herramientas de terceros | TweakLedger no descarga nada. |
+| Disabling VBS, Memory integrity, Secure Boot or TPM | They are Windows protections and Vanguard can require them (error **VAN:RESTRICTION 5**). |
+| Disabling Defender, UAC, the firewall or the Spectre/Meltdown mitigations | A security risk, for almost no gain. |
+| `testsigning`, `nointegritychecks`, `debug` in BCD | They block Vanguard and Easy Anti-Cheat. |
+| `useplatformclock true` or disabling HPET | Forcing HPET makes each read of the clock about 30 times slower. |
+| NetworkThrottlingIndex = FFFFFFFF | Measured: it does not lower latency and it raises the network's DPC latency. |
+| TcpAckFrequency / TCPNoDelay (Nagle) | Competitive games use UDP; Nagle only affects TCP. |
+| MouseDataQueueSize / KeyboardDataQueueSize | It is a buffer size, not a delay. Low values can drop inputs. |
+| "Timer resolution" services | Since Windows 10 2004 they only affect the program itself; each game requests its own resolution. |
+| Disabling SysMain | It gives no FPS, and with a hard disk it makes load times worse. |
+| Disabling the page file | Some games stutter or close. |
+| Deleting Prefetch or the shader cache on every cleanup | It makes loading worse and causes stutter. |
+| The "Ultimate Performance" plan | No measurable difference from High performance on a desktop. |
+| Process Lasso or forced priorities in Valorant | There are reports of conflicts with Vanguard; that is why the IFEO priority is experimental. |
+| Disabling fullscreen optimizations for all of Windows, with registry values | Microsoft documents each program's checkbox, not a global switch, and states that the optimizations perform as well or better. TweakLedger only offers that checkbox, game by game and as experimental, and not in the games that only use DirectX 12, where it changes nothing. |
+| Regrouping svchost (SvcHostSplitThresholdInKB) | It saves very little memory and can interfere with the Xbox services. |
+| Disabling "the 20 services" from the tutorials | On a current Windows they are already set to manual and stopped: disabling them frees nothing and breaks features without warning. |
+| "RAM cleaners" that empty the memory of everything | With free memory they give nothing, and apps have to load their data again. |
+| DistributeTimers, PowerThrottlingOff, LargeSystemCache | No documentation and no measurements. |
+| Disabling IPv6 or Teredo | Microsoft advises against it, and the Xbox services use Teredo. |
+| Removing Edge or all the Store apps | Windows reinstalls it, and it would break the Store games. |
+| Disabling BitLocker | It lowers the disk's security in exchange for a gain that cannot be noticed in games. |
+| Editing the settings files of Valorant or Marvel Rivals | Valorant keeps them in the Riot account and downloads them again; NetEase forbids modifying those of Marvel Rivals and the game detects it. |
+| Hidden commands or values outside the menu in the games' files | Games limit them or penalize them. Only options the menu itself offers are changed. |
+| Changing BIOS settings, voltages or fans | TweakLedger explains where each option is and reads sensors; it does not write to the firmware or control the hardware. |
+| Downloading and running third-party tools | TweakLedger downloads nothing. |
 
 ---
 
-## Respaldo y reversión
+## Backup and revert
 
-- Antes de cada cambio se guarda el **valor original** en `C:\Program Files\TweakLedger\Datos\backup.json`.
-- En esa carpeta una cuenta normal no puede crear, cambiar ni mover nada, porque lo que guarda se devuelve a Windows con permisos de administrador. Si aun así TweakLedger ve que otras cuentas pueden escribir en ella, no se fía: la deja a un lado con otro nombre (`Datos-anterior-` y la fecha), empieza una nueva, trae los cambios que reconoce y te lo dice.
-- Se cubren registro, servicios, tareas programadas, BCD, plan de energía, ajustes del driver gráfico (también los perfiles de NVIDIA por juego), monitores, dispositivos USB, DNS, archivos, cada opción de los archivos de ajustes de los juegos y la casilla de compatibilidad de sus programas.
-- En **Historial** puedes revertir un cambio o todos. Las claves que creó TweakLedger se borran si quedan vacías.
-- Si algo no arranca, usa el punto de restauración "TweakLedger - antes de aplicar ajustes" (Configuración → Recuperación).
-- Registro detallado: `C:\Program Files\TweakLedger\Datos\logs\`.
+- Before every change the **original value** is saved in `C:\Program Files\TweakLedger\Datos\backup.json`.
+- In that folder a standard account cannot create, change or move anything, because what it holds is handed back to Windows with administrator rights. If TweakLedger nevertheless sees that other accounts can write to it, it does not trust it: it sets it aside under another name (`Datos-anterior-` and the date), starts a new one, brings over the changes it recognizes and tells you.
+- It covers the registry, services, scheduled tasks, BCD, the power plan, graphics driver settings (the per-game NVIDIA profiles too), monitors, USB devices, DNS, files, each option in the games' settings files and the compatibility checkbox of their programs.
+- In **Historial** you can revert one change or all of them. The keys TweakLedger created are deleted if they end up empty.
+- If something does not start, use the restore point "TweakLedger - antes de aplicar ajustes" (before applying tweaks), in Settings → Recovery.
+- Detailed log: `C:\Program Files\TweakLedger\Datos\logs\`.
 
-**No se puede deshacer desde TweakLedger**: la limpieza, quitar apps, restablecer la red, desinstalar Office y desinstalar un juego (eso lo hace el desinstalador del propio juego). Siempre piden confirmación.
+**Cannot be undone from TweakLedger**: cleaning, removing apps, resetting the network, uninstalling Office and uninstalling a game (the game's own uninstaller does that). They always ask for confirmation.
 
-## Cómo quitar TweakLedger
+## How to remove TweakLedger
 
-TweakLedger no se instala: es un solo archivo. Para dejar el equipo como estaba antes de usarlo:
+TweakLedger has no installer: it is a single file. To leave the PC as it was before you used it:
 
-1. Si Game Boost está activo, desactívalo. Si usas el modo automático, desmarca **Activarlo solo al abrir un juego**.
-2. En **Historial**, pulsa **Revertir todo**. Devuelve cada ajuste a su valor original y quita la tarea de «Abrir TweakLedger al iniciar Windows» con su copia, si la creaste. Lo que no se puede deshacer está en [Respaldo y reversión](#respaldo-y-reversión).
-3. Cierra TweakLedger. Si su icono sigue junto al reloj, haz clic derecho en él y elige «Salir de TweakLedger».
-4. Borra `TweakLedger.exe`.
-5. Borra la carpeta `C:\Program Files\TweakLedger`, que guarda el respaldo, tus preferencias, el registro y la copia que se abre con Windows, si la creaste. Sin el respaldo ya no se puede revertir nada: por eso va después de «Revertir todo». Windows te pedirá permiso de administrador.
-6. Si usaste una versión anterior, borra también la carpeta donde guardaba sus datos: `C:\ProgramData\TweakLedger` (la 3.4.0) o `C:\ProgramData\FrameForge` (hasta la 3.3.1).
+1. If Game Boost is active, turn it off. If you use the automatic mode, untick **Activarlo solo al abrir un juego**.
+2. In **Historial**, press **Revertir todo** (revert everything). It returns each tweak to its original value and removes the "Abrir TweakLedger al iniciar Windows" task along with its copy, if you created it. What cannot be undone is listed in [Backup and revert](#backup-and-revert).
+3. Close TweakLedger. If its icon is still next to the clock, right-click it and choose "Salir de TweakLedger".
+4. Delete `TweakLedger.exe`.
+5. Delete the folder `C:\Program Files\TweakLedger`, which holds the backup, your preferences, the log and the copy that opens with Windows, if you created it. Without the backup nothing can be reverted any more: that is why this comes after "Revertir todo". Windows will ask you for administrator permission.
+6. If you used an earlier version, also delete the folder where it kept its data: `C:\ProgramData\TweakLedger` (3.4.0) or `C:\ProgramData\FrameForge` (up to 3.3.1).
 
-No deja nada más: ni servicios, ni claves propias en el registro, ni archivos en otras carpetas. Los puntos de restauración que creó siguen en Windows hasta que Windows los retire.
+It leaves nothing else behind: no services, no registry keys of its own, no files in other folders. The restore points it created stay in Windows until Windows removes them.
 
-## Medir el resultado
+## Measuring the result
 
-No te fíes de la sensación. Mide antes y después con la página **Medir**: pulsa Medir, cambia al juego y juega la misma escena cada vez. Guarda la media, los mínimos del 1% y del 0,1%, y te dice la diferencia frente a tu medición de referencia. Usa el mismo método que PresentMon (el tiempo entre presentaciones) y funciona con juegos DirectX 9 a 12; los de Vulkan u OpenGL puros todavía no se pueden medir.
+Do not trust the feeling. Measure before and after with the **Medir** (Measure) page: press Medir, switch to the game and play the same scene each time. It saves the average and the 1% and 0.1% lows, and tells you the difference from your baseline measurement. It uses the same method as PresentMon (the time between presents) and works with DirectX 9 to 12 games; pure Vulkan or OpenGL games cannot be measured yet.
 
-Si prefieres herramientas externas:
+If you prefer external tools:
 
-- **CapFrameX** o **PresentMon**: FPS medio, 1% low y 0.1% low.
-- La superposición de latencia de tu tarjeta gráfica.
-- Usa siempre la misma escena: una repetición, un mapa de práctica o un benchmark.
+- **CapFrameX** or **PresentMon**: average FPS, 1% low and 0.1% low.
+- Your graphics card's latency overlay.
+- Always use the same scene: a replay, a practice map or a benchmark.
 
 ---
 
-## Estado de las pruebas
+## Test status
 
-TweakLedger se desarrolló en un sobremesa con Windows 10 22H2 y una gráfica NVIDIA. Ahí se comprobó cada lectura, la autoprueba y las capturas de todas las pantallas. Lo siguiente está escrito a partir de documentación y **no se ha probado en hardware real**:
+TweakLedger was developed on a desktop PC with Windows 10 22H2 and an NVIDIA graphics card. Every read, the self-test and the screenshots of every screen were checked there. The following was written from documentation and **has not been tested on real hardware**:
 
-- Los dos ajustes de AMD Radeon. La autoprueba los recorre enteros contra un driver simulado, pero eso no sustituye a una tarjeta real.
-- Los ajustes y preferencias exclusivos de Windows 11.
-- El comportamiento en portátiles y con procesadores Intel de núcleos P y E.
-- Los ajustes de NVIDIA con drivers distintos del 617.
-- La página Medir de principio a fin, con un juego en marcha. El cálculo se comprobó con series conocidas, el lector de eventos con una traza real de Windows y los eventos que escucha con el manifiesto del sistema. La captura en vivo solo la ha hecho la autoprueba: lanzada como administrador con un juego de DirectX abierto, midió 3 segundos y reconoció el juego entre lo que presentaba fotogramas. Falta contrastar sus cifras con las de otra herramienta y medir un juego de DirectX 9.
+- The two AMD Radeon tweaks. The self-test runs through them completely against a simulated driver, but that is no substitute for a real card.
+- The tweaks and preferences exclusive to Windows 11.
+- The behavior on laptops and with Intel processors that have P and E cores.
+- The NVIDIA tweaks with drivers other than 617.
+- The Medir page from start to finish, with a game running. The calculation was checked with known series, the event reader with a real Windows trace, and the events it listens to against the system manifest. The live capture has only been done by the self-test: run as administrator with a DirectX game open, it measured for 3 seconds and recognized the game among the processes presenting frames. Its figures still have to be compared with another tool's, and a DirectX 9 game still has to be measured.
 
-De lo que añadió la versión 3.2, esto es lo que se comprobó y lo que falta:
+Of what version 3.2 added, this is what was checked and what is still to be checked:
 
-- **Perfiles de juego.** La autoprueba edita y revierte archivos inventados con el formato de cada juego, y detecta juegos en una biblioteca inventada. Los ajustes competitivos de Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege y Rust **no se han aplicado en una instalación real** de esos juegos. El perfil de NVIDIA por juego se leyó de un driver real, pero no se ha escrito ni revertido en uno.
-- **Game Boost automático.** La decisión de cuándo activar y cuándo desactivar se prueba con un reloj simulado. **No se ha probado el ciclo real**: abrir y cerrar un juego con TweakLedger junto al reloj, la tarea que lo abre al iniciar Windows y el arranque sin ventana.
-- **Equipo.** Las reglas (reparto de la memoria, Resizable BAR, veredicto de los discos, temperatura) se prueban con datos inventados, y las lecturas se comprobaron en el equipo de desarrollo, con un SSD NVMe, un disco duro SATA y una gráfica NVIDIA. **Falta confirmar en hardware real** el desgaste de los SSD SATA, la temperatura de las gráficas AMD e Intel, los portátiles y las placas que nombran sus ranuras de memoria de otra forma.
-- **Guías de BIOS.** Se escribieron con la documentación de cada fabricante; **nadie las ha seguido** todavía en un equipo de cada marca. El botón «Reiniciar y entrar en la BIOS» no se ha pulsado durante el desarrollo.
-- **Avisos.** Los de temperatura mientras se juega y los de discos al arrancar con Windows **no se han visto en una situación real**: solo se han probado sus reglas. Sí se vio, en un equipo real con Fortnite, que reconoce la partida y guarda la temperatura máxima de la gráfica.
+- **Game profiles.** The self-test edits and reverts made-up files in each game's format, and detects games in a made-up library. The competitive settings for Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege and Rust **have not been applied to a real installation** of those games. The per-game NVIDIA profile was read from a real driver, but it has not been written or reverted on one.
+- **Automatic Game Boost.** The decision of when to turn on and when to turn off is tested with a simulated clock. **The real cycle has not been tested**: opening and closing a game with TweakLedger next to the clock, the task that opens it when Windows starts, and starting without a window.
+- **Equipo.** The rules (memory layout, Resizable BAR, disk verdict, temperature) are tested with made-up data, and the reads were checked on the development PC, with an NVMe SSD, a SATA hard disk and an NVIDIA graphics card. **Still to be confirmed on real hardware**: the wear of SATA SSDs, the temperature of AMD and Intel GPUs, laptops, and motherboards that name their memory slots differently.
+- **BIOS guides.** They were written from each manufacturer's documentation; **nobody has followed them** yet on a PC of each brand. The "Reiniciar y entrar en la BIOS" button was not pressed during development.
+- **Warnings.** The temperature ones while gaming and the disk ones when starting with Windows **have not been seen in a real situation**: only their rules have been tested. What was seen, on a real PC with Fortnite, is that it recognizes the session and saves the GPU's maximum temperature.
 
-De lo que añadió la versión 3.3:
+Of what version 3.3 added:
 
-- **Tarjetas y vista de cada juego.** Se comprobaron con capturas en el equipo de desarrollo, que solo tenía juegos de Epic Games Launcher y de Riot; el modo de capturas pulsa las tarjetas por el mismo camino que el ratón. **Falta verlas con juegos de Steam, Battle.net, Ubisoft Connect o EA app instalados.**
-- **Desinstalar.** Qué se abre para cada juego se decide con reglas que la autoprueba recorre con programas inventados. **Nadie ha pulsado «Abrir desinstalador» durante el desarrollo**: no se ha desinstalado ningún juego con TweakLedger, ni se han comprobado en un equipo real la dirección que abre la ventana de desinstalar de Steam, la que abre la biblioteca de Epic Games Launcher ni el arranque del desinstalador sin permisos de administrador desde la ventana de TweakLedger.
-- **Optimizaciones de pantalla completa.** Marcar y desmarcar la casilla se prueba contra una clave propia del registro; en la clave real solo se ha leído. **No se ha medido su efecto en ningún juego**, y no está comprobado si un juego hereda la casilla que tenga marcada su lanzador.
-- **Carátulas.** Las tres formas en que Steam ha guardado sus carátulas se prueban con archivos inventados, y una caché real de Steam se leyó en el equipo de desarrollo. Los demás lanzadores no guardan la carátula en un sitio estable: sus juegos muestran la ilustración de arranque, si la tienen, o el icono de su programa.
+- **Cards and each game's view.** They were checked with screenshots on the development PC, which only had games from Epic Games Launcher and from Riot; the screenshot mode clicks the cards through the same path as the mouse. **They still have to be seen with games from Steam, Battle.net, Ubisoft Connect or EA app installed.**
+- **Uninstalling.** What is opened for each game is decided by rules that the self-test runs through with made-up programs. **Nobody pressed "Abrir desinstalador" (open uninstaller) during development**: no game has been uninstalled with TweakLedger, and these have not been checked on a real PC: the address that opens Steam's uninstall window, the one that opens the Epic Games Launcher library, and starting the uninstaller without administrator rights from TweakLedger's window.
+- **Fullscreen optimizations.** Ticking and unticking the checkbox is tested against a registry key of its own; the real key has only been read. **Its effect has not been measured in any game**, and it has not been verified whether a game inherits the checkbox its launcher has ticked.
+- **Cover art.** The three ways Steam has stored its covers are tested with made-up files, and a real Steam cache was read on the development PC. The other launchers do not keep the cover in a stable place: their games show the splash image, if they have one, or their program's icon.
 
-De lo que añadió la versión 3.3.1:
+Of what version 3.3.1 added:
 
-- **Firma digital.** El paso de firma de `build.bat` se probó con un firmador simulado (qué órdenes recibe y qué ocurre cuando la firma o su comprobación fallan), con el `signtool` real pidiéndole un certificado que no existe, y el servidor de sello de tiempo que usa por defecto respondió a una petición de prueba. **Ninguna versión se ha firmado todavía con un certificado de una autoridad certificadora**: no está comprobado que una copia firmada pase el Control inteligente de aplicaciones, ni cuánto tarda SmartScreen en dejar de avisar. Tampoco se ha abierto TweakLedger en un equipo con ese control activado: lo que cuenta [Si Windows lo bloquea](#si-windows-lo-bloquea) sale de la documentación de Microsoft y del bloqueo que comunicó un usuario con Windows 11.
+- **Digital signature.** The signing step in `build.bat` was tested with a simulated signer (which commands it receives and what happens when signing or its verification fails), with the real `signtool` asked for a certificate that does not exist, and the timestamp server it uses by default answered a test request. **No version has yet been signed with a certificate from a certificate authority**: it has not been verified that a signed copy gets past Smart App Control, nor how long SmartScreen takes to stop warning. Nor has TweakLedger been opened on a PC with that control turned on: what [If Windows blocks it](#if-windows-blocks-it) says comes from Microsoft's documentation and from the block reported by a user with Windows 11.
 
-De lo que añadió la versión 3.4:
+Of what version 3.4 added:
 
-- **Cambio de nombre.** El traslado de los datos se prueba con carpetas y diarios inventados: copia cortada a medias, diario en uso, dañado o cambiado por los dos programas. Y sobre una copia de los datos reales de un equipo que usaba FrameForge 3.3.1, el diario llegó idéntico y sus ajustes se leyeron como aplicados. **No se ha probado** en un equipo con la tarea de inicio o las directivas QoS que creaba FrameForge.
-- **Protección de los datos y de los permisos.** La autoprueba intenta saltarse cada protección en carpetas propias: enlaces de varios tipos, permisos cambiados, diarios con órdenes ajenas, una carpeta que cambia mientras se limpia, rutas de más de 260 caracteres y nombres acabados en punto o en espacio, una Papelera inventada, una copia del programa dañada, otra idéntica que no es la que está abierta y variables de entorno repetidas. Aparte se probó con un programa que cambia subcarpetas por enlaces mientras se limpia, sin que se borrara nada de fuera, y con unas 94 000 entradas de diario alteradas campo a campo. Todo eso se ejecutó con los permisos normales de una cuenta. La autoprueba se pasó además como administrador: así es como comprueba de verdad que con los permisos normales de la cuenta no se escribe en una carpeta de administradores, que el programa puede trabajar con esos permisos en vez de con los suyos y que lo que abre a través del escritorio corre sin los de administrador. **Falta comprobar con el programa abierto** la carpeta de datos en Archivos de programa, la tarea de inicio con su copia y la apertura de paneles y carpetas desde su ventana. **No se ha probado** en un equipo con varias cuentas.
+- **The rename.** Moving the data is tested with made-up folders and journals: a copy cut off halfway, a journal in use, damaged or changed by both programs. And on a copy of the real data from a PC that used FrameForge 3.3.1, the journal arrived identical and its tweaks were read as applied. **It has not been tested** on a PC with the startup task or the QoS policies that FrameForge created.
+- **Protection of the data and of the administrator rights.** The self-test tries to get around each protection in folders of its own: links of several kinds, changed permissions, journals carrying someone else's instructions, a folder that changes while it is being cleaned, paths longer than 260 characters and names ending in a dot or a space, a made-up Recycle Bin, a damaged copy of the program, an identical one that is not the one that is open, and repeated environment variables. Separately, it was tested with a program that swaps subfolders for links while cleaning is in progress, without anything outside being deleted, and with about 94,000 journal entries altered field by field. All of that was run with an account's normal rights. The self-test was also run as administrator: that is how it really checks that the account's normal rights cannot write to an administrators-only folder, that the program can work with those rights instead of its own, and that what it opens through the desktop runs without administrator rights. **Still to be checked with the program open**: the data folder in Program Files, the startup task with its copy, and opening panels and folders from its window. **It has not been tested** on a PC with several accounts.
 
-Si tienes uno de esos equipos o de esos juegos, tu informe es la contribución más útil. Mira [CONTRIBUTING.md](CONTRIBUTING.md).
+If you have one of those PCs or one of those games, your report is the most useful contribution. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Detalles técnicos
+## Technical details
 
-- **Lenguaje**: C# sobre .NET Framework 4.8, sin dependencias. El registro, los servicios, WMI, el Programador de tareas y las pantallas se usan con las API de Windows; los drivers gráficos, con las interfaces oficiales de cada fabricante (NVAPI de NVIDIA y ADLX de AMD). TweakLedger no incluye código ni archivos de NVIDIA ni de AMD: usa las librerías que instala el propio driver.
-- **Lecturas del equipo**: la salud de los discos sale del registro de salud NVMe o de los atributos SMART, pedidos a Windows sin acceso de lectura ni de escritura al disco; la temperatura de la gráfica, de los sensores que su driver publica a Windows; Resizable BAR, de los rangos de memoria que Windows asignó a la tarjeta; y el reparto de la memoria, de los nombres que la placa da a sus ranuras.
-- **Permisos**: TweakLedger necesita los de administrador para cambiar Windows, y procura que ningún otro programa ni otra cuenta se sirva de ellos.
-  - Sus datos y la copia que se abre con Windows están en `C:\Program Files\TweakLedger`, donde solo un administrador puede crear o cambiar algo.
-  - La tarea que lo abre al iniciar Windows solo la da por suya si es de una cuenta de administrador, y no modifica ninguna: la suya, si ya abre su copia, la deja como está; cualquier otra con ese nombre, también la de una versión anterior, la quita y crea una nueva.
-  - De un diario que estuvo en una carpeta donde escribían otros, como el de una versión anterior, solo acepta, cambio a cambio, lo que ese mismo ajuste pudo anotar.
-  - Los archivos de ajustes de los juegos y tus carpetas temporales los abre, los cambia y los limpia con los permisos normales de tu cuenta.
-  - La limpieza abre cada carpeta una sola vez y llega a lo de dentro a partir de ella, no por rutas que otro programa pueda cambiar mientras tanto. No sigue enlaces ni borra nada de fuera. La Papelera se vacía así, archivo por archivo, y no con la función de Windows.
-  - Los paneles de Windows, las carpetas y los desinstaladores de los juegos se abren sin permisos de administrador, a través del escritorio.
-  - Solo carga librerías y módulos de PowerShell de la carpeta de Windows, y los programas de Windows que usa reciben un entorno fijo en vez de las variables de tu cuenta, con una carpeta temporal en la que solo entran los administradores. Si no puede prepararla, no los abre. Dónde está Windows se lo pregunta a Windows, no a las variables de entorno con las que lo abren.
-  - Mantiene abierto su propio archivo mientras corre, y solo se vuelve a abrir a sí mismo si Windows confirma que es el archivo del que arrancó.
-  - Lo que no puede evitar: un programa que ya tiene permisos de administrador, o uno que corre con tu cuenta y prepara el terreno antes de que abras TweakLedger. Por ejemplo, cambiando `TweakLedger.exe`, los archivos que tiene al lado o la configuración de .NET de tu cuenta, o dejando algo en las carpetas de tu perfil, que los programas de Windows que abre TweakLedger siguen usando. Guardarlo en una carpeta solo para él lo hace más difícil, pero no imposible. Y si lo guardas donde escriben otras cuentas, como otro disco o una carpeta compartida, esas cuentas pueden hacer lo mismo: por eso conviene tenerlo dentro de tu carpeta de usuario.
-- **Línea de comandos**:
-  - `TweakLedger.exe --analyze informe.txt`: diagnóstico, lectura del equipo y estado de cada ajuste. Solo lectura.
-  - `TweakLedger.exe --measure 30 medicion.txt`: mide 30 segundos sin abrir la ventana y lista los procesos que presentaron fotogramas.
-  - `TweakLedger.exe --selftest resultado.txt`: pruebas internas. No cambia Windows. No se ejecuta mientras haya una ventana de TweakLedger abierta, aunque esté oculta junto al reloj.
-  - `TweakLedger.exe --gpu-report informe.txt`: gráficas, drivers y lo que cada driver admite. Solo lectura.
-  - `TweakLedger.exe --games-report juegos.txt`: juegos detectados, sus archivos de ajustes, el estado de cada perfil, la imagen de su tarjeta y cómo se desinstalaría cada uno. Solo lectura.
-  - `TweakLedger.exe --screenshots carpeta`: una captura de cada pantalla, sin aplicar nada.
-  - Con `--datos carpeta` al final, cualquiera de los anteriores usa esa carpeta en lugar de `C:\Program Files\TweakLedger\Datos` para el diario, los ajustes y el registro. Sirve para probar una compilación sin tocar los datos del equipo.
-  - `TweakLedger.exe --tray`: arranca sin ventana, junto al reloj. Es lo que usa la tarea de Game Boost automático.
-- **Código**: `src\Core` (acceso a Windows y diario), `src\Tweaks` (ajustes y detección), `src\UI` (interfaz).
+- **Language**: C# on .NET Framework 4.8, with no dependencies. The registry, services, WMI, Task Scheduler and displays are used through the Windows APIs; the graphics drivers, through each vendor's official interfaces (NVIDIA's NVAPI and AMD's ADLX). TweakLedger does not include code or files from NVIDIA or AMD: it uses the libraries that the driver itself installs.
+- **Hardware reads**: disk health comes from the NVMe health log or the SMART attributes, requested from Windows without read or write access to the disk; the GPU temperature, from the sensors its driver reports to Windows; Resizable BAR, from the memory ranges Windows assigned to the card; and the memory layout, from the names the motherboard gives its slots.
+- **Rights**: TweakLedger needs administrator rights to change Windows, and it tries to make sure that no other program and no other account makes use of them.
+  - Its data and the copy that opens with Windows are in `C:\Program Files\TweakLedger`, where only an administrator can create or change anything.
+  - It only treats the task that opens it when Windows starts as its own if it belongs to an administrator account, and it does not modify any: its own, if it already opens its copy, is left as it is; any other with that name, including one from an earlier version, is removed and a new one is created.
+  - From a journal that was in a folder where others could write, such as an earlier version's, it only accepts, change by change, what that same tweak could have recorded.
+  - It opens, changes and cleans the games' settings files and your temporary folders with your account's normal rights.
+  - Cleaning opens each folder only once and reaches what is inside starting from it, not through paths another program could change in the meantime. It does not follow links or delete anything outside. The Recycle Bin is emptied the same way, file by file, and not with the Windows function.
+  - Windows panels, folders and the games' uninstallers are opened without administrator rights, through the desktop.
+  - It only loads libraries and PowerShell modules from the Windows folder, and the Windows programs it uses receive a fixed environment instead of your account's variables, with a temporary folder that only administrators can get into. If it cannot prepare that folder, it does not open them. Where Windows is, it asks Windows, not the environment variables it was started with.
+  - It keeps its own file open while it runs, and it only opens itself again if Windows confirms that it is the file it started from.
+  - What it cannot prevent: a program that already has administrator rights, or one that runs under your account and prepares the ground before you open TweakLedger. For example, by changing `TweakLedger.exe`, the files next to it or your account's .NET configuration, or by leaving something in your profile folders, which the Windows programs TweakLedger opens keep using. Keeping it in a folder of its own makes that harder, but not impossible. And if you keep it where other accounts can write, such as another drive or a shared folder, those accounts can do the same: that is why it is best kept inside your user folder.
+- **Command line**:
+  - `TweakLedger.exe --analyze report.txt`: diagnosis, hardware reads and the state of each tweak. Read-only.
+  - `TweakLedger.exe --measure 30 measurement.txt`: measures for 30 seconds without opening the window and lists the processes that presented frames.
+  - `TweakLedger.exe --selftest result.txt`: internal tests. It does not change Windows. It does not run while a TweakLedger window is open, even if it is hidden next to the clock.
+  - `TweakLedger.exe --gpu-report report.txt`: graphics cards, drivers and what each driver supports. Read-only.
+  - `TweakLedger.exe --games-report games.txt`: detected games, their settings files, the state of each profile, the image on their card and how each one would be uninstalled. Read-only.
+  - `TweakLedger.exe --screenshots folder`: a screenshot of every screen, without applying anything.
+  - With `--datos folder` at the end, any of the above uses that folder instead of `C:\Program Files\TweakLedger\Datos` for the journal, the settings and the log. It is for testing a build without touching the PC's data.
+  - `TweakLedger.exe --tray`: starts without a window, next to the clock. It is what the automatic Game Boost task uses.
+- **Code**: `src\Core` (Windows access and journal), `src\Tweaks` (tweaks and detection), `src\UI` (interface).
 
-## Privacidad
+## Privacy
 
-TweakLedger no recoge datos ni los envía a ningún sitio. No tiene telemetría, no busca actualizaciones y no abre ninguna conexión de red: todo lo que lee del equipo se queda en el equipo. Los informes de la línea de comandos son archivos de texto que solo salen de tu PC si tú los compartes; llevan nombres de tu hardware y rutas con tu usuario, así que repásalos antes de publicarlos.
+TweakLedger does not collect data or send it anywhere. It has no telemetry, does not check for updates and opens no network connection: everything it reads from the PC stays on the PC. The command-line reports are text files that only leave your PC if you share them; they contain the names of your hardware and paths with your user name, so go over them before publishing them.
 
-Tres herramientas tocan la red porque tú lo pides, y quien actúa es Windows u otro programa, no TweakLedger: la reparación de archivos de Windows puede hacer que Windows descargue archivos de Windows Update, el cambio de servidor DNS decide a qué servidor preguntará Windows desde entonces, y desinstalar un juego abre su lanzador o su desinstalador.
+Three tools touch the network because you ask for it, and the one acting is Windows or another program, not TweakLedger: the Windows file repair may make Windows download files from Windows Update, changing the DNS server decides which server Windows will ask from then on, and uninstalling a game opens its launcher or its uninstaller.
 
 *This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.*
 
-## Contribuir
+## Contributing
 
-Lee [CONTRIBUTING.md](CONTRIBUTING.md). El historial de versiones está en [CHANGELOG.md](CHANGELOG.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md). The version history is in [CHANGELOG.md](CHANGELOG.md).
 
-## Licencia y aviso
+## License and disclaimer
 
-Licencia [MIT](LICENSE). TweakLedger cambia la configuración de Windows: se ofrece tal cual, sin garantía. Crea el punto de restauración que propone y revisa lo que aplicas.
+[MIT](LICENSE) license. TweakLedger changes Windows settings: it is provided as is, without warranty. Create the restore point it offers and review what you apply.

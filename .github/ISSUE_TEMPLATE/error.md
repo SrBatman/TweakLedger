@@ -1,25 +1,25 @@
 ---
-name: Informar de un error
-about: Algo no funciona, falla al aplicar o al revertir, o se ve mal
+name: Report a bug
+about: Something does not work, fails when applying or reverting, or looks wrong
 title: ''
-labels: error
+labels: bug
 ---
 
-**Qué pasó**
-<!-- Qué hiciste, qué esperabas y qué ocurrió. Si falló un ajuste, di cuál. -->
+**What happened**
+<!-- What you did, what you expected and what happened. If a tweak failed, say which one. -->
 
-**Equipo**
-- Versión de TweakLedger (abajo a la izquierda de la ventana):
-- Windows (10 u 11) y versión (por ejemplo 22H2, 24H2):
-- Portátil o sobremesa:
-- Procesador:
-- Tarjeta gráfica y versión del driver:
+**PC**
+- TweakLedger version (bottom left of the window):
+- Windows (10 or 11) and version (for example 22H2, 24H2):
+- Laptop or desktop:
+- Processor:
+- Graphics card and driver version:
 
-**Registro**
+**Log**
 <!--
-Pega las líneas del momento del fallo. El registro del día está en C:\Program Files\TweakLedger\Datos\logs\
-También sirve el informe de: TweakLedger.exe --analyze informe.txt
-Revísalo antes de pegarlo: contiene nombres de tu hardware y de tus programas.
+Paste the lines from the moment of the failure. The day's log is in C:\Program Files\TweakLedger\Datos\logs\
+The report from this also helps: TweakLedger.exe --analyze report.txt
+Go over it before pasting it: it contains the names of your hardware and of your programs.
 -->
 
-**¿Se pudo revertir desde Historial?**
+**Could it be reverted from Historial (History)?**

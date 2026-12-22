@@ -16,7 +16,7 @@ jobs:
 
       # build.bat usa el compilador de C# que trae Windows (.NET Framework 4.x): no hay nada que instalar.
       # Aquí no se define TWEAKLEDGER_SIGN_SHA1, así que el ejecutable sale SIN FIRMA: sirve para comprobar que el
-      # proyecto compila, no para publicarlo como firmado. Ver CONTRIBUTING.md, "Firmar una versión".
+      # proyecto compila, no para publicarlo como firmado. Ver CONTRIBUTING.md, "Signing a release".
       - name: Compilar
         shell: cmd
         run: build.bat

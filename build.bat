@@ -17,7 +17,7 @@ REM
 REM  Firmar necesita signtool.exe (SDK de Windows o Visual Studio) y
 REM  conexion a Internet para el sello de tiempo. Si se pide firmar y no
 REM  se puede, este archivo termina con error: nunca da por firmado un
-REM  ejecutable que no lo esta. Ver CONTRIBUTING.md, "Firmar una version".
+REM  ejecutable que no lo esta. Ver CONTRIBUTING.md, "Signing a release".
 REM ============================================================
 setlocal EnableExtensions
 cd /d "%~dp0"
@@ -95,7 +95,7 @@ goto done
 echo.
 echo Compilado: %~dp0bin\TweakLedger.exe
 echo Aviso: va SIN FIRMA DIGITAL. En otros equipos, Windows puede avisar o bloquearlo.
-echo        Ver README.md, "Si Windows lo bloquea", y CONTRIBUTING.md, "Firmar una version".
+echo        Ver README.md, "If Windows blocks it", y CONTRIBUTING.md, "Signing a release".
 goto done
 
 :bad_sha1
@@ -103,7 +103,7 @@ echo.
 echo *** NO SE COMPILO: TWEAKLEDGER_SIGN_SHA1 no es una huella valida ***
 echo Tiene que ser la huella SHA-1 del certificado: 40 caracteres hexadecimales.
 echo Si la copiaste de la ventana del certificado puede llevar un caracter invisible al principio:
-echo copiala desde PowerShell, como explica CONTRIBUTING.md en "Firmar una version".
+echo copiala desde PowerShell, como explica CONTRIBUTING.md en "Signing a release".
 echo Para compilar sin firmar, deja esa variable sin definir.
 exit /b 1
 

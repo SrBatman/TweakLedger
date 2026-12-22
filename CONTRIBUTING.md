@@ -1,194 +1,195 @@
-# Cómo contribuir a TweakLedger
+# Contributing to TweakLedger
 
-Gracias por querer mejorar TweakLedger. Este documento explica cómo compilar, cómo se organiza el código y qué reglas debe cumplir cualquier cambio.
+Thank you for wanting to improve TweakLedger. This document explains how to build, how the code is organized and which rules any change must follow.
 
-## Compilar y probar
+## Build and test
 
-No hace falta instalar nada: el proyecto se compila con el compilador de C# que trae Windows.
+There is nothing to install: the project is built with the C# compiler that ships with Windows.
 
 ```bat
 build.bat
 ```
 
-Genera `bin\TweakLedger.exe`, sin firma digital: para probar un cambio no hace falta. Cómo se firma una versión que se va a publicar está más abajo, en [Firmar una versión](#firmar-una-versión). Antes de enviar un cambio, ejecuta las comprobaciones de solo lectura:
+It produces `bin\TweakLedger.exe`, without a digital signature: you do not need one to test a change. How a version that is going to be published gets signed is further down, in [Signing a release](#signing-a-release). Before submitting a change, run the read-only checks:
 
 ```bat
-bin\TweakLedger.exe --selftest resultado.txt
-bin\TweakLedger.exe --analyze informe.txt
-bin\TweakLedger.exe --screenshots capturas
-bin\TweakLedger.exe --gpu-report graficos.txt
-bin\TweakLedger.exe --games-report juegos.txt
+bin\TweakLedger.exe --selftest result.txt
+bin\TweakLedger.exe --analyze report.txt
+bin\TweakLedger.exe --screenshots screenshots
+bin\TweakLedger.exe --gpu-report graphics.txt
+bin\TweakLedger.exe --games-report games.txt
 ```
 
-Si usas TweakLedger en ese mismo equipo, añade `--datos carpeta` a cualquiera de ellas: usará esa carpeta en lugar de `C:\Program Files\TweakLedger\Datos` y no tocará tu diario ni tus ajustes. La ventana no admite esa opción, a propósito: lo que aplicara no quedaría en el diario de verdad.
+If you use TweakLedger on that same PC, add `--datos folder` to any of them: it will use that folder instead of `C:\Program Files\TweakLedger\Datos` and will not touch your journal or your settings. The window does not accept that option, on purpose: whatever it applied would not end up in the real journal.
 
-- `--selftest` debe terminar en `RESULTADO: TODO OK`. No cambia Windows: usa una clave del registro temporal, archivos en la carpeta temporal y entradas de prueba en el diario, y lo borra todo al acabar. Como escribe en el diario, no se ejecuta si hay una ventana de TweakLedger abierta (también oculta junto al reloj): ciérrala antes o usa `--datos`. Pásala como administrador, que es como Windows lo abre: con los permisos normales se salta dos comprobaciones de la carpeta de datos y la captura real de 3 segundos de la medición de FPS.
-- `--analyze` escribe el diagnóstico del equipo, la lectura de la página Equipo y el estado de cada ajuste.
-- `--screenshots` guarda una captura de cada pantalla sin aplicar nada. Revisa que tu cambio se ve bien y que el registro no muestra avisos.
-- `--gpu-report` escribe las gráficas, sus drivers y lo que cada driver responde sobre los ajustes que TweakLedger maneja. No cambia nada.
-- `--games-report` escribe los juegos detectados, sus archivos de ajustes y el estado de cada perfil. No cambia nada.
+- `--selftest` must end in `RESULTADO: TODO OK` (result: all OK). It does not change Windows: it uses a temporary registry key, files in the temporary folder and test entries in the journal, and deletes everything when it finishes. Because it writes to the journal, it does not run if a TweakLedger window is open (even one hidden next to the clock): close it first or use `--datos`. Run it as administrator, which is how Windows opens the program: with normal rights it skips two checks of the data folder and the real 3-second capture of the FPS measurement.
+- `--analyze` writes the PC's diagnosis, the reads of the Equipo (Hardware) page and the state of each tweak.
+- `--screenshots` saves a screenshot of every screen without applying anything. Check that your change looks right and that the log shows no warnings.
+- `--gpu-report` writes the graphics cards, their drivers and what each driver answers about the settings TweakLedger handles. It changes nothing.
+- `--games-report` writes the detected games, their settings files and the state of each profile. It changes nothing.
 
-La autoprueba va por secciones: diario del registro, traslado de los datos de FrameForge, protección frente a otras cuentas y programas, archivos INI, driver AMD simulado, medidor de FPS, juegos, Game Boost automático, Equipo y lecturas del sistema. Las reglas se prueban con datos inventados, para que pasen igual en cualquier equipo; las lecturas reales solo comprueban que responden y dejan líneas `INFO` con lo que encontraron.
+The self-test goes in sections: registry journal, moving FrameForge's data, protection against other accounts and programs, INI files, simulated AMD driver, FPS meter, games, automatic Game Boost, Equipo and system reads. The rules are tested with made-up data, so that they pass the same on any PC; the real reads only check that they respond, and leave `INFO` lines with what they found.
 
-## Limitaciones del lenguaje
+## Language limitations
 
-El compilador de Windows es de C# 5 sobre .NET Framework 4.8, así que no se puede usar:
+The Windows compiler is C# 5 on .NET Framework 4.8, so you cannot use:
 
-- Interpolación de cadenas (`$"..."`), `?.`, `nameof`, miembros con cuerpo de expresión, `out var`, inicializadores de propiedades automáticas.
-- Paquetes NuGet ni DLL de terceros. Todo lo que no esté en .NET Framework se hace con P/Invoke.
+- String interpolation (`$"..."`), `?.`, `nameof`, expression-bodied members, `out var`, auto-property initializers.
+- NuGet packages or third-party DLLs. Anything that is not in .NET Framework is done with P/Invoke.
 
-## Estructura
+## Layout
 
-| Carpeta | Contenido |
+| Folder | Contents |
 |---|---|
-| `src\Core` | Registro, diario de respaldo, carpeta de datos y traslado de los de cuando el programa se llamaba FrameForge (`LegacyData.cs`), permisos (`ProtectedFolder.cs`, `SafeFile.cs`, `UserRights.cs`, `Unelevated.cs`, `OwnExe.cs`, `InstalledCopy.cs`), servicios, tareas, energía, pantallas, red, NVAPI (NVIDIA), ADLX (AMD), el lector de eventos de la medición y las lecturas de discos, sensores y firmware (`DeviceProbe.cs`). |
-| `src\Tweaks` | Catálogo de ajustes, qué se acepta de un diario ajeno (`JournalGuard.cs`), detección de hardware, análisis, limpieza, arranque, apps, Game Boost y su modo automático (`BoostAuto.cs`), perfiles de juego (`GameDefs.cs`, `GameProfiles.cs`, `GameEngine.cs`, `GameConfig.cs`), reglas de la página Equipo (`Equipment.cs`, `BiosGuide.cs`), herramientas y preferencias. |
-| `src\UI` | Interfaz: controles propios dibujados por el programa y una clase por página. |
-| `src\Cli*.cs` | Modos de línea de comandos y la autoprueba. Las secciones largas tienen su archivo: `Cli.Games.cs`, `Cli.GameExtras.cs`, `Cli.Boost.cs`, `Cli.Equipment.cs`, `Cli.Legacy.cs` y `Cli.Security.cs`. |
-| `src\AssemblyInfo.cs` | El nombre, la versión y la licencia que Windows muestra del ejecutable. Salen de `AppInfo` (`src\Core\Util.cs`). |
-| `docs\design` | Especificaciones de diseño de la interfaz. |
+| `src\Core` | Registry, backup journal, data folder and the move of the data from when the program was called FrameForge (`LegacyData.cs`), rights (`ProtectedFolder.cs`, `SafeFile.cs`, `UserRights.cs`, `Unelevated.cs`, `OwnExe.cs`, `InstalledCopy.cs`), services, tasks, power, displays, network, NVAPI (NVIDIA), ADLX (AMD), the event reader of the measurement and the reads of disks, sensors and firmware (`DeviceProbe.cs`). |
+| `src\Tweaks` | Tweak catalog, what is accepted from a journal others could have written (`JournalGuard.cs`), hardware detection, analysis, cleanup, startup, apps, Game Boost and its automatic mode (`BoostAuto.cs`), game profiles (`GameDefs.cs`, `GameProfiles.cs`, `GameEngine.cs`, `GameConfig.cs`), rules of the Equipo page (`Equipment.cs`, `BiosGuide.cs`), tools and preferences. |
+| `src\UI` | Interface: custom controls drawn by the program and one class per page. |
+| `src\Cli*.cs` | Command-line modes and the self-test. The long sections have their own file: `Cli.Games.cs`, `Cli.GameExtras.cs`, `Cli.Boost.cs`, `Cli.Equipment.cs`, `Cli.Legacy.cs` and `Cli.Security.cs`. |
+| `src\AssemblyInfo.cs` | The name, the version and the license that Windows shows for the executable. They come from `AppInfo` (`src\Core\Util.cs`). |
+| `docs\design` | Design specifications of the interface. |
 
-## Reglas para un ajuste nuevo
+## Rules for a new tweak
 
-Un ajuste solo entra si cumple todo esto:
+A tweak only gets in if it meets all of this:
 
-1. **Es reversible.** Cada escritura pasa por `Ctx` (`SetDword`, `SetService`, `SetTask`...), que guarda el valor original en el diario antes de cambiarlo. Nunca escribas en el registro directamente.
-2. **Se puede comprobar.** Tiene un `Check` que lee el estado real del equipo, sin suponer que lo aplicó TweakLedger.
-3. **Dice cuándo no aplica.** Si depende de una versión de Windows, de un fabricante o de un driver, declara `Unavailable` con el motivo en una frase.
-4. **Tiene respaldo.** Enlaza en el pull request la documentación del fabricante o una medición reproducible. "Lo recomienda un vídeo" no cuenta.
-5. **No toca la seguridad ni los anti-cheats.** Quedan fuera VBS, HVCI, Secure Boot, TPM, Defender, UAC, las mitigaciones de CPU, `testsigning`, `nointegritychecks`, y cualquier cosa sobre los procesos de un juego o de su anti-cheat.
-6. **Dice la verdad sobre su efecto.** El texto explica qué hace, qué se pierde y cuánto se gana de verdad. Si el beneficio no está demostrado, va en Experimentales.
-7. **Nunca descarga ni ejecuta herramientas de terceros.**
+1. **It is reversible.** Every write goes through `Ctx` (`SetDword`, `SetService`, `SetTask`...), which saves the original value in the journal before changing it. Never write to the registry directly.
+2. **It can be checked.** It has a `Check` that reads the real state of the PC, without assuming that TweakLedger applied it.
+3. **It says when it does not apply.** If it depends on a Windows version, a vendor or a driver, it declares `Unavailable` with the reason in one sentence.
+4. **It has evidence behind it.** Link the vendor's documentation or a reproducible measurement in the pull request. "A video recommends it" does not count.
+5. **It does not touch security or anti-cheats.** Out of bounds: VBS, HVCI, Secure Boot, TPM, Defender, UAC, the CPU mitigations, `testsigning`, `nointegritychecks`, and anything to do with the processes of a game or of its anti-cheat.
+6. **It tells the truth about its effect.** The text explains what it does, what is lost and how much is really gained. If the benefit is not proven, it goes in Experimentales (Experimental).
+7. **It never downloads or runs third-party tools.**
 
-La lista de mitos que ya se descartaron está en el README, sección "Lo que TweakLedger no hace a propósito". Antes de proponer uno, revisa si ya está ahí.
+The list of myths that have already been ruled out is in the README, in the section "What TweakLedger deliberately does not do". Before proposing one, check whether it is already there.
 
-### Dónde va cada cosa
+### Where each thing goes
 
-- El ajuste se declara en `src\Tweaks\Catalog.cs` con un identificador estable en minúsculas (`mi-ajuste`). No cambies un identificador ya publicado: el diario de los usuarios lo usa para revertir.
-- El título y la frase de beneficio que ve el usuario van en `src\UI\Meta.cs`.
-- Si es una preferencia de comodidad y no de rendimiento, va en `src\Tweaks\Preferences.cs`.
+- The tweak is declared in `src\Tweaks\Catalog.cs` with a stable lowercase identifier (`my-tweak`). Do not change an identifier that has already been published: users' journals use it to revert.
+- The title and the benefit sentence that the user sees go in `src\UI\Meta.cs`.
+- If it is a comfort preference and not a performance one, it goes in `src\Tweaks\Preferences.cs`.
 
-## Reglas para trabajar con permisos de administrador
+## Rules for working with administrator rights
 
-TweakLedger corre como administrador en equipos donde hay otros programas y, a veces, otras cuentas. Nada de lo que ellos puedan escribir debe decidir qué hace con esos permisos:
+TweakLedger runs as administrator on PCs where there are other programs and, sometimes, other accounts. Nothing they can write may decide what it does with those rights:
 
-1. **Archivos y carpetas del usuario** (ajustes de juegos, temporales, la Papelera): con `UserRights.Read`, `Write` o `Run`, que trabajan con los permisos normales de su cuenta.
-2. **Carpetas donde escribe cualquiera**: con `SafeFile`, que abre el archivo, comprueba dónde está de verdad y lee o borra ese mismo. Mirar una ruta y usarla después no basta: entre medias puede pasar a ser un enlace a otro sitio. Para recorrer una carpeta, ábrela una vez y sigue desde ella (`Children`, `ChildFolder`, `ChildForDeleting`), no con `Directory` ni `DirectoryInfo`: así no se vuelve a pasar por la ruta y se llega también a lo que .NET no sabe abrir, como las rutas de más de 260 caracteres.
-3. **Lo que TweakLedger guarda para usarlo después como administrador** va en su carpeta de datos, dentro de Archivos de programa, donde una cuenta normal no puede crear ni cambiar nada (`ProtectedFolder`). En ProgramData cualquiera puede dejar preparada una carpeta con el nombre que quiera: de ahí solo se lee, y pasando por el filtro del punto 8.
-4. **Los programas de Windows se abren con `Shell.Run` o `Shell.Start` y por su ruta completa** (`Shell.Sys`), nunca por su nombre ni con `Process.Start`: así reciben un entorno fijo en vez de las variables de la cuenta, que cualquier programa suyo puede cambiar, y una carpeta temporal propia. Si esa carpeta no se puede preparar no se abren: la de Windows y la de la cuenta no sirven.
-5. **Lo que no necesita permisos de administrador se abre sin ellos** (`Unelevated`): los paneles de Windows, las carpetas y todo lo que diga una parte del registro o una carpeta que el usuario puede cambiar, como el desinstalador de un juego.
-6. **Ninguna ruta que se use como administrador sale de una variable de entorno**, y los procesos auxiliares reciben lo que necesitan en su orden. Para volver a abrir el propio programa se usa `OwnExe.ToRun`, que solo da su ruta si el archivo está comprobado. Las variables las elige quien abre el programa, y puede repetirlas: Windows usa la primera de las que tienen el mismo nombre y .NET la última. Por eso al arrancar se escribe la lista entera de una vez (`OwnExe.FixVariables`), con una sola de cada nombre y las que dicen dónde está Windows con su valor de verdad; corregirlas una a una no sirve.
-7. **Con un objeto que viene de un proceso sin permisos de administrador**, como el Explorador, no se usan los envoltorios COM de .NET: solo llamadas directas a las funciones que hacen falta (ver `Unelevated`).
-8. **Un ajuste que escriba algo nuevo tiene que estar en `JournalGuard`.** Si TweakLedger tiene que traer un diario de una carpeta en la que podían escribir otros, solo acepta lo que ese filtro reconoce: ese ajuste, ese cambio, ese sitio y un dato que pudo estar allí. Con `RegTweak`, o rellenando `Tweak.Sets`, ya lo está; si escribe de otra forma, añádelo allí con su comprobación en `src\Cli.Security.cs`.
-9. **Una tarea programada no se actualiza: se quita y se crea** (`Tasks.Delete` y `Tasks.Create`). Actualizada, seguiría siendo de quien la creó, con los permisos que tuviera sobre ella. La propia que ya está como la dejaría esta versión (`BoostAuto.IsCurrent`) no se toca: así no hay un rato sin ella cada vez que se abre una versión nueva. Una tarea solo se da por propia si pide el nivel más alto de permisos y su cuenta es de administrador (`BoostAuto.IsOwn`): una cuenta normal puede registrar una con el mismo nombre y escribir lo que quiera en sus demás datos. Por eso la cuenta se busca en la definición tal como la devuelve el Programador de tareas, y solo se descodifica el valor encontrado (`BoostAuto.UserOf`). Y `Tasks.Delete` solo da por quitada la que el Programador de tareas dice que no existe: cualquier otro error se cuenta como error.
+1. **The user's files and folders** (game settings, temporary files, the Recycle Bin): with `UserRights.Read`, `Write` or `Run`, which work with the normal rights of the user's account.
+2. **Folders anyone can write to**: with `SafeFile`, which opens the file, checks where it really is, and reads or deletes that same file. Looking at a path and using it afterwards is not enough: in between it can become a link to somewhere else. To walk a folder, open it once and carry on from it (`Children`, `ChildFolder`, `ChildForDeleting`), not with `Directory` or `DirectoryInfo`: that way the path is not followed a second time, and you also reach what .NET cannot open, such as paths longer than 260 characters.
+3. **What TweakLedger stores to use later as administrator** goes in its data folder, inside Program Files, where a standard account cannot create or change anything (`ProtectedFolder`). In ProgramData anyone can leave a folder prepared under whatever name they like: from there it only reads, and only through the filter in rule 8.
+4. **Windows programs are started with `Shell.Run` or `Shell.Start` and by their full path** (`Shell.Sys`), never by their name or with `Process.Start`: that way they receive a fixed environment instead of the account's variables, which any program of that account can change, and a temporary folder of their own. If that folder cannot be prepared they are not started: the Windows one and the account's one will not do.
+5. **What does not need administrator rights is opened without them** (`Unelevated`): Windows panels, folders, and anything named by a part of the registry or a folder that the user can change, such as a game's uninstaller.
+6. **No path that is used as administrator comes from an environment variable**, and the helper processes receive what they need on their command line. To open the program itself again, use `OwnExe.ToRun`, which only gives its path if the file has been verified. The variables are chosen by whoever starts the program, and they can repeat them: Windows uses the first of those with the same name and .NET the last. That is why, at startup, the whole list is written in one go (`OwnExe.FixVariables`), with only one variable of each name and with those that say where Windows is located set to their true values; fixing them one by one does not work.
+7. **With an object that comes from a process without administrator rights**, such as Explorer, the .NET COM wrappers are not used: only direct calls to the functions that are needed (see `Unelevated`).
+8. **A tweak that writes something new has to be in `JournalGuard`.** If TweakLedger has to bring in a journal from a folder where others could write, it only accepts what that filter recognizes: that tweak, that change, that place and a value that could have been there. With `RegTweak`, or by filling in `Tweak.Sets`, it already is; if it writes in some other way, add it there with its check in `src\Cli.Security.cs`.
+9. **A scheduled task is not updated: it is removed and created** (`Tasks.Delete` and `Tasks.Create`). Updated, it would still belong to whoever created it, with whatever permissions they had on it. TweakLedger's own task, when it is already as this version would leave it (`BoostAuto.IsCurrent`), is not touched: that way there is no stretch without it every time a new version is opened. A task only counts as TweakLedger's own if it asks for the highest privilege level and its account is an administrator's (`BoostAuto.IsOwn`): a standard account can register one with the same name and write whatever it wants in its other fields. That is why the account is looked up in the definition as Task Scheduler returns it, and only the value that was found is decoded (`BoostAuto.UserOf`). And `Tasks.Delete` only counts as removed a task that Task Scheduler says does not exist: any other error counts as an error.
 
-## Reglas para el perfil de un juego
+## Rules for a game's profile
 
-Los juegos están en `src\Tweaks\GameDefs.cs`. Para añadir uno o cambiar un perfil:
+The games are in `src\Tweaks\GameDefs.cs`. To add one or change a profile:
 
-1. **Solo opciones del menú del juego**, con valores que ese menú admite. Si algo no se puede poner desde el menú, no entra.
-2. **Solo claves que ya existen.** `GameConfig` cambia el valor de una clave que ya está en el archivo y deja lo demás intacto. No añadas claves ni secciones.
-3. **Con el juego cerrado.** Declara todos sus procesos: sirven para avisar de que está abierto y también para el perfil de NVIDIA, la prioridad y Game Boost automático.
-4. **Si el juego no admite que se edite su archivo, no se edita.** Deja el perfil vacío y da el motivo en una frase (ajustes guardados en la cuenta, normas del juego, anti-cheat). Enlaza la fuente en el pull request.
-5. **Lo que va a gustos no se toca.** El campo de visión, el antialiasing o las texturas van en la guía del menú, que se muestra siempre.
-6. **`Untested` sigue activo hasta que alguien lo confirme** en una instalación real: aplicar, abrir el juego, mirar el menú, revertir y volver a mirar. Mientras tanto, el ajuste lo avisa en su descripción.
-7. **Añade su caso a la autoprueba** (`src\Cli.Games.cs`): un archivo inventado con el formato del juego, aplicar, comprobar y revertir.
+1. **Only options from the game's menu**, with values that menu accepts. If something cannot be set from the menu, it does not get in.
+2. **Only keys that already exist.** `GameConfig` changes the value of a key that is already in the file and leaves the rest intact. Do not add keys or sections.
+3. **With the game closed.** Declare all of its processes: they are used to warn that it is open, and also for the NVIDIA profile, the priority and automatic Game Boost.
+4. **If the game does not allow its file to be edited, it is not edited.** Leave the profile empty and give the reason in one sentence (settings stored in the account, the game's rules, anti-cheat). Link the source in the pull request.
+5. **Matters of taste are not touched.** Field of view, antialiasing or textures go in the menu guide, which is always shown.
+6. **`Untested` stays on until someone confirms it** on a real installation: apply, open the game, look at the menu, revert and look again. Meanwhile, the tweak says so in its description.
+7. **Add its case to the self-test** (`src\Cli.Games.cs`): a made-up file in the game's format, apply, check and revert.
 
-## Reglas para la página Equipo
+## Rules for the Equipo page
 
-- **Solo lee.** Nada de escribir en la BIOS, en el firmware de un disco ni en un sensor. La única acción es reiniciar para entrar en la BIOS, y pide confirmación.
-- **Si el equipo no lo dice, TweakLedger no opina.** Una placa que no nombra sus ranuras, un disco que no entrega sus datos o un driver que no publica su temperatura se muestran como tales, nunca como una suposición.
-- **Las reglas son funciones puras** (`RamLayout`, `RebarRules`, `DiskRules` y `ThermalRules`, en `src\Tweaks\Equipment.cs`): reciben datos y devuelven un veredicto, sin leer nada del equipo. Por eso se prueban con datos inventados en `src\Cli.Equipment.cs`. Un caso nuevo llega con su comprobación.
-- **«En riesgo» es solo lo que el disco o Windows declaran como fallo.** El desgaste y los sectores sustituidos son «Atención»: un disco puede vivir años con ellos.
-- **Guías de BIOS** (`src\Tweaks\BiosGuide.cs`): los nombres de menú salen de la documentación del fabricante, citada en el pull request. Si una marca no documenta la ruta, se usan los pasos generales en vez de inventar un menú.
+- **It only reads.** No writing to the BIOS, to a disk's firmware or to a sensor. The only action is restarting to enter the BIOS, and it asks for confirmation.
+- **If the PC does not say it, TweakLedger gives no opinion.** A motherboard that does not name its slots, a disk that does not hand over its data or a driver that does not report its temperature are shown as such, never as a guess.
+- **The rules are pure functions** (`RamLayout`, `RebarRules`, `DiskRules` and `ThermalRules`, in `src\Tweaks\Equipment.cs`): they take data and return a verdict, without reading anything from the PC. That is why they are tested with made-up data in `src\Cli.Equipment.cs`. A new case comes with its check.
+- **"En riesgo" (at risk) is only what the disk or Windows declares a failure.** Wear and reallocated sectors are "Atención" (attention): a disk can live for years with them.
+- **BIOS guides** (`src\Tweaks\BiosGuide.cs`): the menu names come from the manufacturer's documentation, cited in the pull request. If a brand does not document the path, the general steps are used instead of inventing a menu.
 
-## Hardware que no se ha podido probar
+## Hardware that could not be tested
 
-TweakLedger se desarrolló en un equipo con Windows 10 y una gráfica NVIDIA. Lo siguiente está escrito a partir de documentación y necesita que alguien lo confirme en hardware real:
+TweakLedger was developed on a PC with Windows 10 and an NVIDIA graphics card. The following was written from documentation and needs someone to confirm it on real hardware:
 
-- Los dos ajustes de AMD Radeon (`amd-antilag` y `amd-latency`).
-- Los ajustes y preferencias exclusivos de Windows 11.
-- El comportamiento en portátiles y en procesadores Intel con núcleos P y E.
-- Los ajustes competitivos de Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege y Rust, y la escritura del perfil de NVIDIA por juego.
-- Game Boost automático con un juego real, la tarea que abre TweakLedger al iniciar Windows, con su copia en Archivos de programa, y los avisos junto al reloj.
-- La protección de los datos en un equipo con varias cuentas.
-- En la página Equipo: los SSD SATA, las gráficas AMD e Intel, los portátiles, las placas que nombran sus ranuras de memoria de otra forma y las guías de BIOS de cada marca.
+- The two AMD Radeon tweaks (`amd-antilag` and `amd-latency`).
+- The tweaks and preferences exclusive to Windows 11.
+- The behavior on laptops and on Intel processors with P and E cores.
+- The competitive settings for Counter-Strike 2, Apex Legends, Overwatch, Rainbow Six Siege and Rust, and writing the per-game NVIDIA profile.
+- Automatic Game Boost with a real game, the task that opens TweakLedger when Windows starts, with its copy in Program Files, and the notifications next to the clock.
+- The protection of the data on a PC with several accounts.
+- On the Equipo page: SATA SSDs, AMD and Intel GPUs, laptops, motherboards that name their memory slots differently and each brand's BIOS guides.
 
-Si tienes uno de esos equipos, la contribución más valiosa es abrir un "Informe de compatibilidad" con el resultado de `--gpu-report` y de `--selftest`, y lo que ocurre al aplicar y revertir cada ajuste. Quita del informe cualquier dato que no quieras publicar.
+If you have one of those PCs, the most valuable contribution is to open a "Compatibility report" with the output of `--gpu-report` and of `--selftest`, and what happens when you apply and revert each tweak. Remove from the report anything you do not want to publish.
 
-### Si tienes uno de los juegos nuevos
+### If you have one of the new games
 
-1. Ejecuta `TweakLedger.exe --games-report juegos.txt`. No cambia nada. Mira que encuentra el juego y su archivo de ajustes.
-2. Con el juego cerrado, aplica sus «ajustes competitivos» desde la página Juegos. Abre el juego y mira en su menú que cada opción quedó como dice TweakLedger y que el juego no restableció nada.
-3. Cierra el juego, revierte desde Historial y vuelve a mirar.
-4. Cuenta en el informe el juego, la tienda (Steam, Epic...) y qué pasó en cada paso. El informe de juegos lleva rutas con tu nombre de usuario: quítalas antes de pegarlo. Con unos pocos informes buenos, el perfil dejará de avisar de que está sin probar.
+1. Run `TweakLedger.exe --games-report games.txt`. It changes nothing. Check that it finds the game and its settings file.
+2. With the game closed, apply its "ajustes competitivos" (competitive settings) from the Juegos (Games) page. Open the game and check in its menu that each option ended up as TweakLedger says and that the game did not reset anything.
+3. Close the game, revert from Historial (History) and look again.
+4. In the report, give the game, the store (Steam, Epic...) and what happened at each step. The games report contains paths with your user name: remove them before pasting it. With a few good reports, the profile will stop warning that it is untested.
 
-### Si la página Equipo se equivoca con tu equipo
+### If the Equipo page gets your PC wrong
 
-Abre un informe con el bloque `==== Equipo` de `TweakLedger.exe --analyze informe.txt` y con lo que ves tú: cómo llama tu placa a las ranuras de memoria, qué dice la BIOS, o qué marca otra herramienta para el disco o la temperatura. Si los pasos de la guía de BIOS no coinciden con tus menús, di el modelo de la placa y la versión de la BIOS.
+Open a report with the `==== Equipo` block from `TweakLedger.exe --analyze report.txt` and with what you see yourself: what your motherboard calls its memory slots, what the BIOS says, or what another tool shows for the disk or the temperature. If the steps of the BIOS guide do not match your menus, give the motherboard model and the BIOS version.
 
-### Si tienes una Radeon
+### If you have a Radeon
 
-1. Ejecuta `TweakLedger.exe --gpu-report graficos.txt`. No cambia nada. Compara la sección "AMD: funciones del driver" con lo que ves en AMD Software > Juegos > Gráficos: cada función debe coincidir (activada, desactivada o no admitida).
-2. Si coincide, aplica uno de los dos ajustes de AMD desde Optimizar y mira que el cambio aparece en AMD Software. Después reviértelo desde Historial y mira que vuelve.
-3. Cuenta en el informe la tarjeta, la versión de Adrenalin y qué pasó en cada paso. Con unos pocos informes buenos, los ajustes de AMD podrán dejar de ser opcionales.
+1. Run `TweakLedger.exe --gpu-report graphics.txt`. It changes nothing. Compare the "AMD: funciones del driver" (AMD: driver features) section with what you see in AMD Software > Gaming > Graphics: each feature must match (on, off or not supported).
+2. If it matches, apply one of the two AMD tweaks from Optimizar (Optimize) and check that the change shows up in AMD Software. Then revert it from Historial and check that it goes back.
+3. In the report, give the card, the Adrenalin version and what happened at each step. With a few good reports, the AMD tweaks will be able to stop being optional.
 
-El enlace con el driver de AMD está en `src\Core\Adlx.cs`. Las posiciones de cada función salen de las estructuras `...Vtbl` de las cabeceras públicas del SDK de ADLX; `src\Core\AdlxFake.cs` las repite por nombre para la autoprueba. Si añades una función, añádela en los dos sitios y cita la cabecera.
+The binding to AMD's driver is in `src\Core\Adlx.cs`. The positions of the functions come from the `...Vtbl` structures of the public headers of the ADLX SDK; `src\Core\AdlxFake.cs` repeats them by name for the self-test. If you add a function, add it in both places and cite the header.
 
-## Publicar una versión
+## Publishing a release
 
-1. Cambia `AppInfo.Version` en `src\Core\Util.cs` y `version` en `app.manifest`, y añade la entrada de la versión en `CHANGELOG.md`.
-2. Compila, pasa `--selftest` y revisa las capturas.
-3. Sube una etiqueta con el número de la versión precedido de una `v`:
+1. Change `AppInfo.Version` in `src\Core\Util.cs` and `version` in `app.manifest`, and add the version's entry to `CHANGELOG.md`.
+2. Build, run `--selftest` and review the screenshots.
+3. Push a tag with the version number preceded by a `v`:
 
    ```bat
    git tag v3.4.1
    git push origin v3.4.1
    ```
 
-La etiqueta pone en marcha `.github\workflows\release.yml`. Compila en un servidor de GitHub, comprueba que la etiqueta coincide con la versión que declara el ejecutable y crea la versión en Releases, con `TweakLedger.exe` y el texto de su entrada en `CHANGELOG.md`. El ejecutable de Releases sale siempre de ahí y no del equipo de nadie: así cualquiera puede comprobar de qué código salió. Mientras no haya firma, la nota de cada versión avisa de que el ejecutable va sin firmar.
+The tag starts `.github\workflows\release.yml`. It builds on a GitHub server, checks that the tag matches the version the executable declares and creates the release in Releases, with `TweakLedger.exe` and the text of its entry in `CHANGELOG.md`. The executable in Releases always comes from there and not from anyone's PC: that way anyone can check which code it came from. While there is no signature, the notes of each release warn that the executable is unsigned.
 
-## Firmar una versión
+## Signing a release
 
-Windows desconfía de un programa sin firma digital: SmartScreen avisa antes de abrirlo y el Control inteligente de aplicaciones de Windows 11 lo bloquea sin dejar hacer una excepción (lo cuenta el README, en «Si Windows lo bloquea»). TweakLedger todavía no se publica firmado. `build.bat` ya sabe firmar; lo que falta es un certificado.
+Windows distrusts a program without a digital signature: SmartScreen warns before opening it, and Windows 11's Smart App Control blocks it without letting you make an exception (the README covers it in "If Windows blocks it"). TweakLedger is not yet published signed. `build.bat` already knows how to sign; what is missing is a certificate.
 
-### Qué hace falta
+### What you need
 
-- **Un certificado de firma de código emitido por una autoridad certificadora** en la que Windows confíe, instalado en el equipo o en una llave conectada. Uno hecho por ti mismo no sirve: en los equipos de los demás la firma no se da por válida. Microsoft compara las opciones, con lo que cuesta cada una y a quién admite, en [Code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options). Para proyectos de código abierto existen además [SignPath Foundation](https://signpath.org/terms), gratuito para los que cumplan sus condiciones, y certificados para desarrolladores de código abierto como el de [Certum](https://shop.certum.eu/code-signing.html).
-- **`signtool.exe`**, que viene con el SDK de Windows y con Visual Studio. `build.bat` lo busca en el PATH y en la carpeta del SDK.
-- **Conexión a Internet** al compilar, para el sello de tiempo. Sin sello, la firma dejaría de valer el día que caduque el certificado.
+- **A code signing certificate issued by a certificate authority** that Windows trusts, installed on the PC or on a connected hardware token (a USB key). One you made yourself will not do: on other people's PCs the signature is not accepted as valid. Microsoft compares the options, with what each one costs and whom it accepts, in [Code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options). For open-source projects there are also [SignPath Foundation](https://signpath.org/terms), free for those that meet its terms, and certificates for open-source developers such as the one from [Certum](https://shop.certum.eu/code-signing.html).
+- **`signtool.exe`**, which comes with the Windows SDK and with Visual Studio. `build.bat` looks for it in the PATH and in the SDK folder.
+- **An Internet connection** when building, for the timestamp. Without a timestamp, the signature would stop being valid the day the certificate expires.
 
-### Cómo se firma
+### How to sign
 
-1. Copia la huella del certificado desde PowerShell. Copiada de la ventana del certificado puede arrastrar un carácter invisible:
+1. Copy the certificate's thumbprint from PowerShell. Copied from the certificate window, it can carry an invisible character with it:
 
    ```powershell
    Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Format-List Subject, Thumbprint, NotAfter
    ```
 
-2. En la ventana donde vas a compilar, define la variable y compila:
+2. In the window where you are going to build, set the variable and build:
 
    ```bat
-   set TWEAKLEDGER_SIGN_SHA1=PEGA_AQUI_LA_HUELLA
+   set TWEAKLEDGER_SIGN_SHA1=PASTE_THE_THUMBPRINT_HERE
    build.bat
    ```
 
-`build.bat` comprueba la huella y que tiene `signtool.exe` antes de compilar. Después compila, firma con SHA-256, pide el sello de tiempo y comprueba el resultado con `signtool verify /pa /tw`. Solo si todo sale bien escribe `Compilado y FIRMADO` y termina con código 0. Si algo falla termina con error y dice qué: nunca da por firmado un ejecutable que no lo está.
+`build.bat` checks the thumbprint and that it has `signtool.exe` before building. Then it builds, signs with SHA-256, requests the timestamp and checks the result with `signtool verify /pa /tw`. Only if everything goes well does it write `Compilado y FIRMADO` (built and SIGNED) and exit with code 0. If anything fails it exits with an error and says what: it never passes off as signed an executable that is not.
 
-Hay dos variables opcionales. `TWEAKLEDGER_SIGN_TIMESTAMP` cambia el servidor de sello de tiempo, que por defecto es `http://timestamp.digicert.com`: usa el de tu autoridad certificadora si te indica uno. `TWEAKLEDGER_SIGNTOOL` da la ruta de `signtool.exe` cuando está en otro sitio.
+There are two optional variables. `TWEAKLEDGER_SIGN_TIMESTAMP` changes the timestamp server, which by default is `http://timestamp.digicert.com`: use your certificate authority's if it gives you one. `TWEAKLEDGER_SIGNTOOL` gives the path to `signtool.exe` when it is somewhere else.
 
-### Lo que conviene saber
+### Things worth knowing
 
-- **Nunca subas al repositorio un certificado, una clave ni una contraseña.** La huella no es secreta, pero es de quien firma: va en la variable, no en `build.bat`.
-- **La comprobación final la hace tu equipo.** Si tu equipo confía en un certificado propio, `build.bat` lo dará por bueno aunque los equipos de los demás no lo hagan. Prueba una versión firmada en otro equipo antes de publicarla.
-- **Los servicios que firman con sus propias herramientas** (Azure Artifact Signing, SignPath) no usan la huella: firman el `bin\TweakLedger.exe` que `build.bat` deja cuando no se define la variable.
-- **Las compilaciones automáticas de GitHub** (`.github\workflows`) todavía no firman: `build.yml` comprueba que el proyecto compila y `release.yml` publica cada versión, sin firma.
-- **SignPath Foundation firma desde la compilación de GitHub**, no desde tu equipo, y solo a los proyectos que acepta. Si acepta este, la firma será un paso más de `release.yml`, cada versión necesitará una aprobación manual y el README tendrá que llevar una «política de firma de código» con el texto que piden [sus condiciones](https://signpath.org/terms). Hasta entonces, el README no debe decir que TweakLedger va firmado.
-- **Una firma válida no quita los avisos el primer día.** Según Microsoft, SmartScreen puede seguir avisando de un archivo nuevo hasta que acumula reputación, y el Control inteligente de aplicaciones deja abrir un programa que no conoce cuando lleva una firma válida. Con TweakLedger no está comprobado todavía: ninguna versión se ha firmado.
-- **El ejecutable tiene que decir quién es.** Los servicios de firma lo exigen. El nombre, la versión y la licencia que declara salen de `src\AssemblyInfo.cs`, que los toma de `AppInfo`; la autoprueba falla si el ejecutable no declara la versión que enseña la ventana.
+- **Never commit a certificate, a key or a password to the repository.** The thumbprint is not secret, but it belongs to whoever signs: it goes in the variable, not in `build.bat`.
+- **The final check is done by your PC.** If your PC trusts a certificate of your own, `build.bat` will accept it even though other people's PCs do not. Test a signed version on another PC before publishing it.
+- **The services that sign with their own tools** (Azure Artifact Signing, SignPath) do not use the thumbprint: they sign the `bin\TweakLedger.exe` that `build.bat` leaves when the variable is not set.
+- **GitHub's automatic builds** (`.github\workflows`) do not sign yet: `build.yml` checks that the project builds and `release.yml` publishes each release, unsigned.
+- **SignPath Foundation signs from the GitHub build**, not from your PC, and only the projects it accepts. If it accepts this one, signing will be one more step in `release.yml`, each release will need a manual approval and the README will have to carry a "code signing policy" with the text that [its terms](https://signpath.org/terms) ask for. Until then, the README must not say that TweakLedger is signed.
+- **A valid signature does not remove the warnings on the first day.** According to Microsoft, SmartScreen may keep warning about a new file until it builds up reputation, and Smart App Control lets a program it does not know open when it carries a valid signature. With TweakLedger this is not verified yet: no version has been signed.
+- **The executable has to say who it is.** The signing services require it. The name, the version and the license it declares come from `src\AssemblyInfo.cs`, which takes them from `AppInfo`; the self-test fails if the executable does not declare the version that the window shows.
 
-## Estilo
+## Style
 
-- Textos de la interfaz en español, en frases cortas y sin mayúsculas enfáticas.
-- Un cambio por pull request, con la descripción de qué se probó y en qué equipo.
-- Mantén `--selftest` en verde y sin avisos del compilador con `/warn:4`.
+- Interface text in Spanish, in short sentences and without emphatic capitals.
+- Documentation (the README, this guide, the changelog and the issue templates) in English, giving on-screen names as the program shows them, with their meaning in English.
+- One change per pull request, with a description of what was tested and on which PC.
+- Keep `--selftest` green and the compiler free of warnings with `/warn:4`.

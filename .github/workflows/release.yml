@@ -2,7 +2,7 @@ name: Publicar versión
 
 # Se pone en marcha al subir una etiqueta como v3.4.0. Compila en un servidor de GitHub, comprueba que la etiqueta
 # coincide con la versión que declara el ejecutable y crea la versión en Releases con el texto de su entrada en
-# CHANGELOG.md. El ejecutable sale SIN FIRMA: ver CONTRIBUTING.md, "Firmar una versión".
+# CHANGELOG.md. El ejecutable sale SIN FIRMA: ver CONTRIBUTING.md, "Signing a release".
 on:
   push:
     tags:
@@ -16,8 +16,9 @@ jobs:
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
-      # Va como variable para que los acentos no dependan de cómo lea PowerShell el guion.
-      AVISO: '**Este ejecutable no lleva firma digital.** Windows puede avisar antes de abrirlo o bloquearlo: lee «Si Windows lo bloquea» en el README.'
+      # Va como variable para que el texto no dependa de cómo lea PowerShell el guion. Está en inglés, como el
+      # CHANGELOG.md al que acompaña en la nota de la versión.
+      AVISO: '**This executable is not digitally signed.** Windows may warn before opening it or block it: read "If Windows blocks it" in the README.'
     steps:
       - uses: actions/checkout@v7
 
